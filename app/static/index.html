@@ -16,7 +16,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/static/icon.svg">
-  <link rel="stylesheet" href="/static/app.css?v=7">
+  <link rel="stylesheet" href="/static/app.css?v=8">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -123,8 +123,11 @@
 
     <section class="rocker">
       <button class="key" data-cmd="volume_down" data-repeat aria-label="Volume down"><svg><use href="#i-minus"/></svg></button>
-      <span class="label" id="vollabel">volume</span>
-      <input type="range" class="volslider" id="volslider" min="0" max="100" step="1" hidden aria-label="Volume">
+      <div class="volmid">
+        <span class="label" id="vollabel">volume</span>
+        <strong class="volpct" id="volpct" hidden aria-live="polite"></strong>
+        <input type="range" class="volslider" id="volslider" min="0" max="100" step="1" hidden aria-label="Volume">
+      </div>
       <button class="key" data-cmd="volume_up" data-repeat aria-label="Volume up"><svg><use href="#i-plus"/></svg></button>
     </section>
 
@@ -174,6 +177,6 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

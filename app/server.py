@@ -318,6 +318,8 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
 
     def volume_update(self, old_level, new_level):
         self.volume = round(new_level)
+        log.info("Volume reported: %s%% (level %s)", self.volume,
+                 "available" if self.features.get("volume") else "not available")
         self._spawn(self.broadcast())
 
     def volume_device_update(self, output_device, old_level, new_level):

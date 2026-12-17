@@ -17,9 +17,10 @@ it works like an app. It runs in Docker and uses [pyatv](https://pyatv.dev) and
 - **Now playing**: title, show/episode or artist, app, progress and artwork (or the app's icon
   when the app publishes no artwork, as YouTube does), updated live. Drag the progress bar to
   seek; shuffle and repeat toggles appear for music.
-- **Volume slider**: when the TV reports its volume (sound going to AirPlay speakers or a
-  HomePod), the volume buttons gain a slider and Mute appears. With HDMI-CEC volume the TV
-  reports no level, so only the buttons show.
+- **Volume level**: when the TV reports its volume (sound going to AirPlay speakers or a
+  HomePod), the percentage shows between the volume buttons with a slider under it, and Mute
+  appears. With HDMI-CEC volume (the TV's own volume) tvOS does not report the level, so only
+  the buttons show.
 - **Sleep timer**: turn the TV off after 15/30/60/90 minutes or when the current show ends
 - **Audio output**: send the TV's sound to AirPlay speakers or HomePods, or back to the TV
 - **Profiles**: list the tvOS user profiles and switch between them
@@ -201,7 +202,7 @@ Origin check compares it with the browser's `Origin`.
 | Worked before, now "Not connected" or "not found" | The Apple TV may have a new IP or MAC address (tvOS can use a private Wi-Fi address). Open setup, search, and pair again if needed. If `TV_ID` is set, update it. |
 | Remote works but no now-playing info | Pair "Now playing" (AirPlay) in setup. |
 | No artwork while something plays | Some apps (YouTube, for one) publish none; the card shows the app's icon instead. |
-| No volume slider or Mute | The TV reports no volume level when it controls the TV's volume over HDMI-CEC. Use the + and − buttons. |
+| No volume percentage, slider or Mute | With HDMI-CEC volume, tvOS reports no level (the server log shows `Volume reported: 50% (level not available)` once and nothing when the volume changes). Use the + and − buttons. |
 | Cast fails | Use a direct media link the Apple TV can reach (not a web page, not `localhost`). |
 | Power button does not wake the TV | Wake-on-LAN depends on the model and network; Ethernet works best. Or wake it with the Siri Remote once, then the remote reconnects. |
 | After removing the remote in tvOS (Settings > Remotes and Devices) | Pair again. |

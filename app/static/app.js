@@ -741,12 +741,16 @@ function renderExtras(s) {
     rep.querySelector("span").textContent = p.repeat === "Track" ? "Repeat 1" : "Repeat";
   }
 
-  // volume slider
+  // volume: percentage between - and +, slider under it
   const slider = $("volslider");
   const hasVol = s.status === "connected" && f.volume && s.volume != null;
   slider.hidden = !hasVol;
+  $("volpct").hidden = !hasVol;
   $("vollabel").hidden = !!hasVol;
-  if (hasVol && !volDragging) slider.value = s.volume;
+  if (hasVol && !volDragging) {
+    slider.value = s.volume;
+    $("volpct").textContent = `${s.volume}%`;
+  }
 
   // banners: sleep timer, casting
   const banners = [];
@@ -841,6 +845,7 @@ $("repbtn").addEventListener("click", () => {
   slider.addEventListener("pointerdown", () => { volDragging = true; });
   slider.addEventListener("pointerup", () => { volDragging = false; });
   slider.addEventListener("input", () => {
+    $("volpct").textContent = `${slider.value}%`;
     clearTimeout(t);
     t = setTimeout(() => fire("set_volume", { level: Number(slider.value) }), 120);
   });

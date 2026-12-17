@@ -351,7 +351,9 @@ body.offline .pad, body.offline .row, body.offline .rocker { opacity: .45; }
 .key.small small { font-size: 9px; }
 
 /* ---- volume slider (only when the TV reports volume) ---- */
-.volslider { width: 100%; min-width: 90px; accent-color: var(--accent); }
+.volmid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
+.volpct { font: 600 22px/1 var(--mono); color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.volslider { width: 100%; min-width: 90px; accent-color: var(--accent); margin: 4px 0 0; }
 .rocker:has(.volslider:not([hidden])) { grid-template-columns: auto 1fr auto; }
 .rocker:has(.volslider:not([hidden])) .key { width: 56px; }
 
