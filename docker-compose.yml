@@ -1,0 +1,18 @@
+services:
+  couchwand:
+    build: .
+    image: couchwand:local
+    container_name: couchwand
+    # Host networking so pyatv can use mDNS/multicast to find and talk to the Apple TV.
+    network_mode: host
+    environment:
+      HOME: /data                       # pyatv keeps credentials in $HOME/.pyatv.conf
+      PORT: ${PORT:-8095}
+      REMOTE_TOKEN: ${REMOTE_TOKEN:-}   # empty = no login
+      TV_ID: ${TV_ID:-}               # optional: pin one device (overrides the choice made in the UI)
+      TV_HOST: ${TV_HOST:-}           # optional: reach the Apple TV by IP instead of mDNS
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - ./data:/data                    # pairing credentials + settings (git-ignored)
+    restart: unless-stopped
