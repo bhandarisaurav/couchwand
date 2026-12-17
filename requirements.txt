@@ -1,2 +1,5 @@
 pyatv>=0.14,<1
 aiohttp>=3.9,<4
+# srptools 2.0 made SRPClientSession's `private` keyword-only; pyatv (0.18.0) still
+# passes it positionally, which breaks all pairing. Remove the cap once pyatv supports 2.x.
+srptools>=1.0.1,<2

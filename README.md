@@ -113,6 +113,7 @@ Origin check compares it with the browser's `Origin`.
 | Worked before, now "Not connected" or "not found" | The Apple TV may have a new IP or MAC address (tvOS can use a private Wi-Fi address). Open setup, search, and pair again if needed. If `TV_ID` is set, update it. |
 | Remote works but no now-playing info | Pair "Now playing" (AirPlay) in setup. |
 | After removing the remote in tvOS (Settings > Remotes and Devices) | Pair again. |
+| Pairing fails with `SRPClientSession.__init__() takes 2 positional arguments` | `srptools` 2.x is installed, which pyatv 0.18 does not support. `requirements.txt` pins `srptools<2`; rebuild with `docker compose up -d --build`. |
 | Permission errors on `./data` | Set `PUID`/`PGID` to the owner you want and restart; the entrypoint fixes ownership. |
 
 Logs: `docker compose logs -f couchwand`.
