@@ -395,6 +395,5 @@ body.offline .pad, body.offline .row, body.offline .rocker { opacity: .45; }
 .sheet input[type=checkbox], .sheet input[type=range] { height: auto; padding: 0; border: 0; background: none; }
 .sheet input[type=checkbox] { width: 20px; }
 
-/* now playing: app icon when the app publishes no artwork */
-.art.appicon { display: grid; place-items: center; }
-.art.appicon img { width: 64%; height: 64%; border-radius: 12px; box-shadow: 0 4px 14px var(--shadow); }
+/* now playing: app icon when the app publishes no artwork, filling the art box */
+.art.appicon img { width: 100%; height: 100%; object-fit: cover; }
