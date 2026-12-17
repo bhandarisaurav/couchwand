@@ -7,17 +7,38 @@ it works like an app. It runs in Docker and uses [pyatv](https://pyatv.dev) and
 - **Touchpad**: swipe to move (long swipes move several steps), tap to select, hold for the
   context menu
 - **Buttons**: Back (hold for the top menu), Home (hold for Control Center), Play/Pause,
-  previous/next, skip back/forward, volume (hold to repeat), power on/off
+  previous/next, skip back/forward, volume (hold to repeat), power on/off, plus Screensaver,
+  Control Center, App switcher and Mute
 - **Type**: send text to whichever text field is open on the TV. The tab pulses when the TV is
-  waiting for text.
-- **Apps**: list and filter the installed apps, with icons from the App Store, tap to launch
-- **Now playing**: title, show/episode or artist, app, progress and artwork, updated live
+  waiting for text. Recent searches are one tap away, and Paste reads the phone's clipboard
+  (HTTPS only).
+- **Apps**: list and filter the installed apps, with icons from the App Store, tap to launch.
+  Recently used apps come first; star an app to pin it to the main screen.
+- **Now playing**: title, show/episode or artist, app, progress and artwork (or the app's icon
+  when the app publishes no artwork, as YouTube does), updated live. Drag the progress bar to
+  seek; shuffle and repeat toggles appear for music.
+- **Volume slider**: when the TV reports its volume (sound going to AirPlay speakers or a
+  HomePod), the volume buttons gain a slider and Mute appears. With HDMI-CEC volume the TV
+  reports no level, so only the buttons show.
+- **Sleep timer**: turn the TV off after 15/30/60/90 minutes or when the current show ends
+- **Audio output**: send the TV's sound to AirPlay speakers or HomePods, or back to the TV
+- **Profiles**: list the tvOS user profiles and switch between them
+- **Cast a link**: play a video or audio URL on the TV over AirPlay. On Android, links shared to
+  the installed app land here (see [Install as an app](#install-as-an-app)).
+- **Scenes**: one tap runs several steps, for example power on, open an app, wait, set the
+  volume
+- **Several Apple TVs**: tap the TV's name in the header to switch between paired TVs
+- **Wake**: when the remote cannot reach the TV, the power button sends a Wake-on-LAN packet
+  and reconnects
 - **Setup in the browser**: find Apple TVs, pair with the PIN shown on the TV, choose which TV
   to control, forget a TV.
 - **Light and dark themes**: follows the system setting by default; the half-circle button in
   the header cycles System → Light → Dark, and each browser remembers its choice
-- Optional access token, mobile-first layout, keyboard shortcuts on desktop (arrows, Enter,
-  Esc, Space)
+- Optional access token, mobile-first layout, adjustable touchpad step, keyboard shortcuts on
+  desktop (arrows, Enter, Esc, Space)
+
+Features the TV does not support at the moment (seek while nothing plays, a volume level with
+HDMI-CEC volume, and so on) are hidden rather than shown as broken buttons.
 
 ## Requirements
 
@@ -74,7 +95,10 @@ container):
 |---|---|
 | `data/.pyatv.conf` | pyatv `FileStorage`: pairing credentials for each Apple TV. |
 | `data/icons/` | Cached app icons (`<bundle-id>.img`); `<bundle-id>.none` marks apps with no App Store icon, retried after a week. Safe to delete. |
-| `data/couchwand.json` | Which paired TV the remote uses (set by "Use this TV" or the last Companion pairing). |
+| `data/couchwand.json` | Which paired TV the remote uses (set by "Use this TV" or the last Companion pairing), its MAC address for Wake-on-LAN, pinned apps, recently used apps and scenes. |
+
+Per-browser settings (theme, touchpad step, recent searches) live in the browser's
+`localStorage`, not on the server.
 
 **The credentials are secrets**: anyone holding them can control your Apple TV from the LAN.
 `data/` and `.env` are git-ignored; keep them that way. Back up `./data` to avoid pairing again
@@ -111,6 +135,50 @@ not its icon. With `APP_ICONS=on` the server looks each bundle ID up with Apple'
   stores. Set `APP_ICONS_COUNTRY` to your store.
 - To refetch icons, delete `data/icons/`.
 
+## Using the extra features
+
+All of these are in the **More** tab unless noted.
+
+- **Sleep timer**: pick a duration, or **End of show** to turn the TV off when playback ends
+  (stopping, or reaching the last two seconds; it gives up after 6 hours). A banner on the main
+  screen shows the countdown and has **Cancel**. The timer runs on the server, so it works
+  with the phone locked.
+- **Audio output**: **Choose speakers** lists the TV and the other AirPlay receivers on the
+  network. Tick the ones to play on and **Apply**; **TV only** puts the sound back on the TV.
+- **Profiles**: **Show profiles** lists the tvOS user profiles; **Switch to** changes profile.
+  With one profile there is nothing to switch.
+- **Cast a link**: paste an `http(s)` link to a video or audio file or stream (for example an
+  `.mp4` or `.m3u8`). The Apple TV fetches it itself, so it must be reachable from the TV. Web
+  pages (a YouTube page, say) do not work; use a direct media link. **Stop** ends it.
+- **Scenes**: **New scene**, give it a name, and add steps: Power on, Power off, Open app,
+  Press button, Wait (seconds), Set volume (%), Type text. Scenes appear as buttons on the main
+  screen. "Power on" wakes the TV and waits for it to connect. "Set volume" needs a TV that
+  reports volume (see above).
+- **Pinned apps**: in **Apps**, tap the star on an app. Pinned apps show as a row of icons on the
+  main screen.
+- **Several TVs**: pair each TV in setup, then tap the TV's name in the header to switch.
+- **Wake**: the remote learns the TV's MAC address when it first connects. If it later cannot
+  connect, the power button sends a Wake-on-LAN packet (UDP broadcast, ports 9 and 7) and
+  reconnects. Whether the TV wakes this way depends on the model and network (Ethernet works
+  best).
+- **Touchpad step**: how far to swipe per step, under **Touchpad** in More.
+
+## Install as an app
+
+Open the remote in the phone's browser and use **Add to Home Screen** (iOS: Share menu;
+Android: browser menu). It opens full screen without browser bars.
+
+Served over **HTTPS** (for example behind a reverse proxy with a certificate), it also:
+
+- opens instantly from the home screen and shows a proper "Can't reach the remote" page when
+  the server is down (service worker `/sw.js`; browsers only allow these on HTTPS or
+  `localhost`)
+- enables **Paste** in the Type sheet (clipboard access also needs HTTPS)
+- on Android, appears in the **share sheet**: sharing a link to it opens **Cast a link** with
+  the link filled in (Web Share Target; iOS does not support this)
+
+Over plain `http://` on the LAN everything else works.
+
 ## Running in a Proxmox LXC
 
 Run Docker inside an **unprivileged** LXC with `nesting=1` and `keyctl=1`, with its network on
@@ -132,6 +200,10 @@ Origin check compares it with the browser's `Origin`.
 | PIN rejected / pairing failed | Each attempt shows a new PIN; use the latest one. The PIN screen times out after a while, so start again if it has gone. |
 | Worked before, now "Not connected" or "not found" | The Apple TV may have a new IP or MAC address (tvOS can use a private Wi-Fi address). Open setup, search, and pair again if needed. If `TV_ID` is set, update it. |
 | Remote works but no now-playing info | Pair "Now playing" (AirPlay) in setup. |
+| No artwork while something plays | Some apps (YouTube, for one) publish none; the card shows the app's icon instead. |
+| No volume slider or Mute | The TV reports no volume level when it controls the TV's volume over HDMI-CEC. Use the + and − buttons. |
+| Cast fails | Use a direct media link the Apple TV can reach (not a web page, not `localhost`). |
+| Power button does not wake the TV | Wake-on-LAN depends on the model and network; Ethernet works best. Or wake it with the Siri Remote once, then the remote reconnects. |
 | After removing the remote in tvOS (Settings > Remotes and Devices) | Pair again. |
 | Pairing fails with `SRPClientSession.__init__() takes 2 positional arguments` | `srptools` 2.x is installed, which pyatv 0.18 does not support. `requirements.txt` pins `srptools<2`; rebuild with `docker compose up -d --build`. |
 | Permission errors on `./data` | Set `PUID`/`PGID` to the owner you want and restart; the entrypoint fixes ownership. |
@@ -148,7 +220,7 @@ up automatically.
 | Endpoint | Purpose |
 |---|---|
 | `GET /` | The remote (`app/static/`) |
-| `GET /ws` | WebSocket: the client sends `{"id", "cmd", ...}`; the server replies with `{"type":"result"}` and pushes `{"type":"state"}` (status, power, keyboard focus, now playing) |
+| `GET /ws` | WebSocket: the client sends `{"rid", "cmd", ...}`; the server replies with `{"type":"result", "rid", "ok", "result"\|"error"}`, pushes `{"type":"state"}` (status, power, keyboard focus, now playing, features, volume, sleep timer, cast, pinned apps, recents, scenes) and `{"type":"toast"}` messages |
 | `GET /api/artwork` | Artwork of what is playing |
 | `GET /api/icon/<bundle-id>` | App icon from the cache or the App Store (404 if none or `APP_ICONS=off`) |
 | `POST /api/setup/scan` | `{host?}` → devices with pairing status |
@@ -157,12 +229,23 @@ up automatically.
 | `POST /api/setup/cancel` | `{session}` |
 | `POST /api/setup/select` | `{id, host?}` → use this paired TV |
 | `POST /api/setup/forget` | `{id}` → delete that TV's credentials |
+| `GET /share` | Web Share Target: redirects to `/?cast=<first link in the shared text>` |
+| `GET /sw.js` | Service worker (offline page, instant start; HTTPS only) |
 | `GET /healthz` | `{"status": "connected" \| "searching" \| "setup" \| "error"}`; used by the Docker healthcheck |
 
-WebSocket commands: `up` `down` `left` `right` `select` `menu` `home` (each with optional
-`action: tap|double|hold`), `play_pause` `next` `previous` `skip_forward` `skip_backward`
-`top_menu` `stop` `volume_up` `volume_down` `power` `text_set` `text_clear` `text_get` `apps`
-`launch`.
+WebSocket commands:
+
+| Group | Commands |
+|---|---|
+| Navigation | `up` `down` `left` `right` `select` `menu` `home` (each with optional `action: tap\|double\|hold`), `top_menu` |
+| Playback | `play_pause` `next` `previous` `skip_forward` `skip_backward` `stop` `seek {position}` `shuffle {state: Off\|Songs\|Albums}` `repeat {state: Off\|Track\|All}` |
+| Volume | `volume_up` `volume_down` `set_volume {level}` `mute` |
+| System | `power` `wake` `screensaver` `control_center` `app_switcher` `guide` `channel_up` `channel_down` |
+| Text | `text_set {text}` `text_clear` `text_get` |
+| Apps | `apps` `launch {id}` `favorite {id, name, on}` |
+| Outputs, profiles | `outputs` `outputs_set {ids}` `accounts` `account_switch {id}` |
+| Sleep, cast | `sleep {minutes}` / `sleep {mode: "end"\|"cancel"}` `cast {url}` `cast_stop` |
+| Scenes | `scenes_save {scenes}` `scene_run {index}` |
 
 ## Updating
 

@@ -16,21 +16,29 @@ import logging
 import os
 import re
 import secrets
+import socket
 import time
+from urllib.parse import urlparse
 from pathlib import Path
 
 import aiohttp
 import pyatv
 from aiohttp import WSMsgType, web
 from pyatv.const import (
+    DeviceState,
+    FeatureName,
+    FeatureState,
     InputAction,
     KeyboardFocusState,
     OperatingSystem,
     PairingRequirement,
     PowerState,
     Protocol,
+    RepeatState,
+    ShuffleState,
 )
 from pyatv.interface import (
+    AudioListener,
     DeviceListener,
     KeyboardListener,
     PowerListener,
@@ -61,13 +69,30 @@ BUNDLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
 COOKIE = "couchwand_session"
 # The cookie holds a value derived from the token, not the token itself.
 SESSION = hmac.new(TOKEN.encode(), b"couchwand-session", hashlib.sha256).hexdigest() if TOKEN else ""
-PUBLIC_PATHS = {"/healthz", "/manifest.webmanifest", "/static/icon.svg"}
+PUBLIC_PATHS = {"/healthz", "/manifest.webmanifest", "/static/icon.svg", "/sw.js", "/static/offline.html"}
 
 ACTIONS = {"tap": InputAction.SingleTap, "double": InputAction.DoubleTap, "hold": InputAction.Hold}
 # remote_control methods that take an InputAction
 NAV = {"up", "down", "left", "right", "select", "menu", "home"}
 # remote_control methods with no arguments
-SIMPLE = {"play_pause", "next", "previous", "skip_forward", "skip_backward", "top_menu", "stop"}
+SIMPLE = {"play_pause", "next", "previous", "skip_forward", "skip_backward", "top_menu", "stop",
+          "screensaver", "control_center", "guide", "channel_up", "channel_down"}
+
+# Features the UI shows or hides, keyed by the name the browser sees.
+FEATURES = {
+    "seek": FeatureName.SetPosition,
+    "shuffle": FeatureName.SetShuffle,
+    "repeat": FeatureName.SetRepeat,
+    "volume": FeatureName.SetVolume,
+    "outputs": FeatureName.SetOutputDevices,
+    "accounts": FeatureName.SwitchAccount,
+    "cast": FeatureName.PlayUrl,
+    "screensaver": FeatureName.Screensaver,
+    "control_center": FeatureName.ControlCenter,
+}
+MAX_RECENTS = 8
+SCENE_STEPS = {"power_on", "power_off", "launch", "key", "wait", "volume", "text"}
+SCENE_KEYS = NAV | SIMPLE | {"volume_up", "volume_down"}
 
 PAIRABLE = {"companion": Protocol.Companion, "airplay": Protocol.AirPlay}
 PAIRING_TTL = 300
@@ -103,7 +128,7 @@ def _save_app_conf(data):
     tmp.replace(APP_CONF)
 
 
-class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
+class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, AudioListener):
     def __init__(self):
         self.tv = None
         self.conf = None
@@ -119,6 +144,14 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
         self.artwork = None  # (artwork_id, bytes, mimetype)
         self.pairings = {}   # session id -> dict
         self.scanned = {}    # identifier -> BaseConfig from the last setup scan
+        self.volume = None   # 0-100 when the TV reports it (AirPlay speakers), else None
+        self.features = {}
+        self.sleep = None    # {"mode": "timer"|"end", "at": epoch|None}
+        self._sleep_task = None
+        self.cast = None     # {"url": ...} while a cast is playing
+        self._cast_task = None
+        self._last_state = None
+        self._scene_task = None
         self.app_conf = _load_app_conf()
         self._storage_mtime = None
         self._lost = asyncio.Event()
@@ -137,6 +170,9 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
     async def stop(self):
         if self._task:
             self._task.cancel()
+        for task in (self._sleep_task, self._cast_task, self._scene_task):
+            if task:
+                task.cancel()
         for sid in list(self.pairings):
             await self.cancel_pairing(sid)
         await self._close()
@@ -246,6 +282,13 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
         tv.push_updater.start()
         tv.power.listener = self
         tv.keyboard.listener = self
+        tv.audio.listener = self
+        self._read_audio()
+        self._refresh_features()
+        mac = conf.device_info.mac
+        if mac and self.app_conf.get("mac") != mac:
+            self.app_conf["mac"] = mac
+            _save_app_conf(self.app_conf)
         try:
             self.power = _enum(tv.power.power_state)
         except Exception:  # noqa: BLE001
@@ -268,7 +311,58 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
 
     def playstatus_update(self, updater, playstatus):
         self.playing = self._playing(playstatus)
+        self._refresh_features()
+        self._note_recent_app()
+        self._check_sleep_end(playstatus)
         self._spawn(self.broadcast())
+
+    def volume_update(self, old_level, new_level):
+        self.volume = round(new_level)
+        self._spawn(self.broadcast())
+
+    def volume_device_update(self, output_device, old_level, new_level):
+        pass
+
+    def outputdevices_update(self, old_devices, new_devices):
+        self._spawn(self.broadcast())
+
+    def _read_audio(self):
+        try:
+            if self.tv.features.in_state(FeatureState.Available, FeatureName.Volume):
+                self.volume = round(self.tv.audio.volume)
+            else:
+                self.volume = None
+        except Exception:  # noqa: BLE001
+            self.volume = None
+
+    def _refresh_features(self):
+        feats = {}
+        for key, name in FEATURES.items():
+            try:
+                feats[key] = self.tv.features.in_state(FeatureState.Available, name)
+            except Exception:  # noqa: BLE001
+                feats[key] = False
+        self.features = feats
+        if not feats.get("volume"):
+            self.volume = None
+        elif self.volume is None:
+            self._read_audio()
+
+    def _note_recent_app(self):
+        """Remember the app in the foreground as recently used."""
+        try:
+            app = self.tv.metadata.app
+        except Exception:  # noqa: BLE001
+            return
+        if app and app.identifier:
+            self._add_recent(app.identifier, app.name)
+
+    def _add_recent(self, bundle, name=None):
+        recents = self.app_conf.get("recents", [])
+        if recents and recents[0] == bundle:
+            return
+        self.app_conf["recents"] = ([bundle] + [r for r in recents if r != bundle])[:MAX_RECENTS]
+        _save_app_conf(self.app_conf)
 
     def playstatus_error(self, updater, exception):
         log.debug("Push update error: %s", exception)
@@ -300,13 +394,17 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
             "media": _enum(p.media_type),
             "position": p.position,
             "total": p.total_time,
+            "shuffle": _enum(p.shuffle) if p.shuffle is not None else None,
+            "repeat": _enum(p.repeat) if p.repeat is not None else None,
             "at": time.time(),
             "app": None,
+            "app_id": None,
             "artwork": None,
         }
         try:
             app = self.tv.metadata.app
             data["app"] = app.name if app else None
+            data["app_id"] = app.identifier if app else None
         except Exception:  # noqa: BLE001
             pass
         try:
@@ -327,7 +425,23 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
             "power": self.power,
             "keyboard": self.keyboard,
             "playing": self.playing if connected else None,
+            "volume": self.volume if connected and self.features.get("volume") else None,
+            "features": self.features if connected else {},
+            "sleep": self.sleep,
+            "cast": self.cast,
+            "favorites": self.app_conf.get("favorites", []),
+            "recents": self.app_conf.get("recents", []),
+            "scenes": self.app_conf.get("scenes", []),
+            "can_wake": bool(self.app_conf.get("mac")),
+            "icons": APP_ICONS,
         }
+
+    async def notify(self, text):
+        for ws in list(self.clients):
+            try:
+                await ws.send_json({"type": "toast", "text": text})
+            except Exception:  # noqa: BLE001
+                self.clients.discard(ws)
 
     async def broadcast(self):
         msg = self.snapshot()
@@ -356,8 +470,18 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
         return self.tv
 
     async def command(self, msg):
-        tv = self._require()
         cmd = msg.get("cmd")
+        if cmd == "wake":
+            return await self.wake()
+        if cmd == "scenes_save":
+            return self.save_scenes(msg.get("scenes"))
+        if cmd == "favorite":
+            return self.set_favorite(str(msg.get("id", "")), str(msg.get("name") or ""), bool(msg.get("on")))
+        if cmd == "scene_run":
+            return self.run_scene(msg.get("index"))
+        if cmd == "sleep":
+            return await self.set_sleep(msg)
+        tv = self._require()
         rc = tv.remote_control
 
         if cmd in NAV:
@@ -366,6 +490,39 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
             await getattr(rc, cmd)()
         elif cmd in ("volume_up", "volume_down"):
             await getattr(tv.audio, cmd)()
+        elif cmd == "app_switcher":
+            await rc.home(InputAction.DoubleTap)
+        elif cmd == "seek":
+            await rc.set_position(max(0, int(float(msg["position"]))))
+        elif cmd == "shuffle":
+            await rc.set_shuffle(ShuffleState[str(msg["state"])])
+        elif cmd == "repeat":
+            await rc.set_repeat(RepeatState[str(msg["state"])])
+        elif cmd == "set_volume":
+            await tv.audio.set_volume(min(100.0, max(0.0, float(msg["level"]))))
+        elif cmd == "mute":
+            level = self.volume or 0
+            if level > 0:
+                self.app_conf["unmute"] = level
+                await tv.audio.set_volume(0.0)
+            else:
+                await tv.audio.set_volume(float(self.app_conf.get("unmute") or 25))
+        elif cmd == "outputs":
+            return await self.list_outputs()
+        elif cmd == "outputs_set":
+            ids = [str(i) for i in msg.get("ids") or []]
+            if not ids:
+                raise ValueError("Choose at least one output")
+            await tv.audio.set_output_devices(*ids)
+        elif cmd == "accounts":
+            accounts = await tv.user_accounts.account_list()
+            return {"accounts": [{"id": a.identifier, "name": a.name} for a in accounts]}
+        elif cmd == "account_switch":
+            await tv.user_accounts.switch_account(str(msg["id"]))
+        elif cmd == "cast":
+            return self.start_cast(str(msg.get("url", "")))
+        elif cmd == "cast_stop":
+            await self.stop_cast()
         elif cmd == "power":
             if tv.power.power_state == PowerState.On:
                 await tv.power.turn_off()
@@ -387,9 +544,243 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
             return {"apps": self.apps, "icons": APP_ICONS}
         elif cmd == "launch":
             await tv.apps.launch_app(str(msg["id"]))
+            self._add_recent(str(msg["id"]))
         else:
             raise ValueError(f"Unknown command: {cmd}")
         return None
+
+    # ---- audio outputs ---------------------------------------------------
+
+    async def list_outputs(self):
+        tv = self._require()
+        current = [{"id": d.identifier, "name": d.name} for d in tv.audio.output_devices]
+        current_ids = {d["id"] for d in current}
+        # Other AirPlay receivers on the network (HomePods, AirPlay speakers, other TVs).
+        confs = await pyatv.scan(asyncio.get_running_loop(), timeout=4, protocol=Protocol.AirPlay)
+        own = set(self.conf.all_identifiers) if self.conf else set()
+        candidates = []
+        for conf in confs:
+            if own & set(conf.all_identifiers):
+                continue
+            svc = conf.get_service(Protocol.AirPlay)
+            ids = set(conf.all_identifiers)
+            device_id = (svc.properties.get("deviceid") if svc else None) or conf.identifier
+            if ids & current_ids or device_id in current_ids:
+                continue
+            candidates.append({"id": device_id, "name": conf.name, "model": str(conf.device_info)})
+        own_id = next((d["id"] for d in current if d["name"] == self.name), current[0]["id"] if current else None)
+        return {"current": current, "candidates": candidates, "own": own_id}
+
+    # ---- favourites and scenes -------------------------------------------
+
+    def set_favorite(self, bundle, name, on):
+        if not BUNDLE_RE.match(bundle):
+            raise ValueError("Bad app id")
+        favs = [f for f in self.app_conf.get("favorites", []) if f["id"] != bundle]
+        if on:
+            favs.append({"id": bundle, "name": name[:60] or bundle})
+        self.app_conf["favorites"] = favs[:24]
+        _save_app_conf(self.app_conf)
+        self._spawn(self.broadcast())
+
+    def save_scenes(self, scenes):
+        if not isinstance(scenes, list) or len(scenes) > 24:
+            raise ValueError("Bad scenes")
+        clean = []
+        for sc in scenes:
+            name = str(sc.get("name", "")).strip()[:40]
+            steps = []
+            for st in (sc.get("steps") or [])[:20]:
+                kind = st.get("type")
+                if kind not in SCENE_STEPS:
+                    raise ValueError(f"Unknown step: {kind}")
+                step = {"type": kind}
+                if kind == "launch":
+                    step["id"] = str(st.get("id", ""))
+                    step["name"] = str(st.get("name", ""))[:60]
+                    if not BUNDLE_RE.match(step["id"]):
+                        raise ValueError("Pick an app for the launch step")
+                elif kind == "key":
+                    step["key"] = str(st.get("key", ""))
+                    if step["key"] not in SCENE_KEYS:
+                        raise ValueError(f"Unknown button: {step['key']}")
+                elif kind == "wait":
+                    step["seconds"] = min(60.0, max(0.0, float(st.get("seconds", 1))))
+                elif kind == "volume":
+                    step["level"] = min(100, max(0, int(float(st.get("level", 30)))))
+                elif kind == "text":
+                    step["text"] = str(st.get("text", ""))[:200]
+                steps.append(step)
+            if name and steps:
+                clean.append({"name": name, "steps": steps})
+        self.app_conf["scenes"] = clean
+        _save_app_conf(self.app_conf)
+        self._spawn(self.broadcast())
+
+    def run_scene(self, index):
+        scenes = self.app_conf.get("scenes", [])
+        try:
+            scene = scenes[int(index)]
+        except (TypeError, ValueError, IndexError):
+            raise ValueError("Unknown scene") from None
+        if self._scene_task and not self._scene_task.done():
+            self._scene_task.cancel()
+        self._scene_task = asyncio.create_task(self._run_scene(scene))
+        return {"started": scene["name"]}
+
+    async def _wait_connected(self, timeout):
+        end = time.monotonic() + timeout
+        while not self.tv and time.monotonic() < end:
+            self._kick.set()
+            await asyncio.sleep(1)
+        return self._require()
+
+    async def _run_scene(self, scene):
+        try:
+            for step in scene["steps"]:
+                kind = step["type"]
+                if kind == "wait":
+                    await asyncio.sleep(step["seconds"])
+                    continue
+                if kind == "power_on":
+                    if not self.tv:
+                        await self.wake()
+                    tv = await self._wait_connected(30)
+                    await tv.power.turn_on()
+                    await asyncio.sleep(2)
+                    continue
+                tv = await self._wait_connected(10)
+                if kind == "power_off":
+                    await tv.power.turn_off()
+                elif kind == "launch":
+                    await tv.apps.launch_app(step["id"])
+                    self._add_recent(step["id"])
+                elif kind == "key":
+                    await self.command({"cmd": step["key"]})
+                elif kind == "volume":
+                    if not self.features.get("volume"):
+                        raise RuntimeError("This TV does not report volume, so 'Set volume' is skipped")
+                    await tv.audio.set_volume(float(step["level"]))
+                elif kind == "text":
+                    await tv.keyboard.text_set(step["text"])
+                await asyncio.sleep(0.4)
+            await self.notify(f"Scene \u201c{scene['name']}\u201d done")
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.info("Scene %s failed: %s", scene["name"], exc)
+            await self.notify(f"Scene \u201c{scene['name']}\u201d: {exc}")
+
+    # ---- sleep timer -----------------------------------------------------
+
+    async def set_sleep(self, msg):
+        if self._sleep_task:
+            self._sleep_task.cancel()
+            self._sleep_task = None
+        mode = msg.get("mode")
+        if mode == "cancel":
+            self.sleep = None
+        elif mode == "end":
+            # Turn off when playback ends; give up after 6 hours.
+            self.sleep = {"mode": "end", "at": None}
+            self._sleep_task = asyncio.create_task(self._sleep_after(6 * 3600, quiet=True))
+        else:
+            minutes = min(600, max(1, int(float(msg.get("minutes", 30)))))
+            self.sleep = {"mode": "timer", "at": time.time() + minutes * 60}
+            self._sleep_task = asyncio.create_task(self._sleep_after(minutes * 60))
+        await self.broadcast()
+        return {"sleep": self.sleep}
+
+    async def _sleep_after(self, seconds, quiet=False):
+        await asyncio.sleep(seconds)
+        if quiet:
+            self.sleep = None
+            await self.broadcast()
+            return
+        await self._sleep_now()
+
+    async def _sleep_now(self):
+        self.sleep = None
+        self._sleep_task = None
+        try:
+            await self._require().power.turn_off()
+            log.info("Sleep timer: turned the Apple TV off")
+        except Exception as exc:  # noqa: BLE001
+            log.info("Sleep timer could not turn off: %s", exc)
+        await self.broadcast()
+
+    def _check_sleep_end(self, playstatus):
+        state = playstatus.device_state
+        was = self._last_state
+        self._last_state = state
+        if not self.sleep or self.sleep["mode"] != "end":
+            return
+        ended = was in (DeviceState.Playing, DeviceState.Paused, DeviceState.Seeking) and state in (
+            DeviceState.Idle, DeviceState.Stopped)
+        near_end = (state == DeviceState.Playing and playstatus.total_time and playstatus.position
+                    and playstatus.total_time - playstatus.position <= 2)
+        if ended or near_end:
+            if self._sleep_task:
+                self._sleep_task.cancel()
+            self._spawn(self._sleep_now())
+
+    # ---- cast (AirPlay play_url) ------------------------------------------
+
+    def start_cast(self, url):
+        parsed = urlparse(url.strip())
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("Enter an http(s) link to a video or audio file or stream")
+        tv = self._require()
+        if self._cast_task and not self._cast_task.done():
+            self._cast_task.cancel()
+        self.cast = {"url": url.strip()}
+        self._cast_task = asyncio.create_task(self._cast(tv, url.strip()))
+        self._spawn(self.broadcast())
+        return {"casting": True}
+
+    async def _cast(self, tv, url):
+        try:
+            await tv.stream.play_url(url)  # returns when playback stops
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.info("Cast failed: %s", exc)
+            await self.notify(f"Cast failed: {exc}")
+        finally:
+            self.cast = None
+            self._cast_task = None
+            self._spawn(self.broadcast())
+
+    async def stop_cast(self):
+        task = self._cast_task
+        if task and not task.done():
+            task.cancel()
+        try:
+            await self._require().remote_control.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        self.cast = None
+        await self.broadcast()
+
+    # ---- wake ------------------------------------------------------------
+
+    async def wake(self):
+        """Wake-on-LAN magic packet, then reconnect (for a TV in deep sleep)."""
+        mac = self.app_conf.get("mac")
+        if not mac:
+            raise RuntimeError("MAC address unknown; connect once first")
+        raw = bytes.fromhex(mac.replace(":", "").replace("-", ""))
+        packet = b"\xff" * 6 + raw * 16
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            for port in (9, 7):
+                sock.sendto(packet, ("255.255.255.255", port))
+        log.info("Sent wake-on-LAN to %s", mac)
+        if self.tv:
+            await self.tv.power.turn_on()
+        else:
+            self._kick.set()
+        return {"woke": True}
 
     # ---- setup: scan, pair, select, forget -------------------------------
 
@@ -709,6 +1100,19 @@ async def manifest(request):
                             headers={"Content-Type": "application/manifest+json"})
 
 
+async def share(request):
+    """Web Share Target: shared links open the Cast sheet."""
+    shared = request.query.get("url") or request.query.get("text") or ""
+    found = re.search(r"https?://\S+", shared)
+    target = "/?cast=" + (found.group(0) if found else "")
+    raise web.HTTPFound(target if found else "/")
+
+
+async def service_worker(request):
+    return web.FileResponse(STATIC / "sw.js", headers={
+        "Content-Type": "text/javascript", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
 async def healthz(request):
     return web.json_response({"status": remote.status})
 
@@ -786,7 +1190,8 @@ async def websocket(request):
                 data = json.loads(msg.data)
             except ValueError:
                 continue
-            reply = {"type": "result", "id": data.get("id"), "ok": True}
+            # "rid" pairs a reply with its request; commands use "id" for apps and profiles.
+            reply = {"type": "result", "rid": data.get("rid"), "ok": True}
             try:
                 reply["result"] = await asyncio.wait_for(remote.command(data), 15)
             except Exception as exc:  # noqa: BLE001
@@ -821,6 +1226,8 @@ def main():
     for name, fn in setup_routes.items():
         app.router.add_post(f"/api/setup/{name}", _setup_route(fn))
     app.router.add_get("/healthz", healthz)
+    app.router.add_get("/share", share)
+    app.router.add_get("/sw.js", service_worker)
     app.router.add_get("/manifest.webmanifest", manifest)
     app.router.add_static("/static/", STATIC)
     app.on_startup.append(on_startup)

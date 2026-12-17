@@ -295,3 +295,106 @@ body.offline .pad, body.offline .row, body.offline .rocker { opacity: .45; }
 .appbtn .ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; }
 .appbtn .ico.has-img { color: transparent; }
 .appbtn .ico.has-img img { opacity: 1; }
+
+/* ---- device switcher in the header ---- */
+.devbtn { background: none; border: 0; padding: 4px 6px; margin: -4px -6px; border-radius: 12px; text-align: left; min-width: 0; cursor: pointer; }
+.devbtn:active { background: var(--surface); }
+
+/* ---- now playing extras: seek, shuffle, repeat ---- */
+.np { grid-template-columns: 72px 1fr; }
+.npx { grid-column: 1 / -1; display: flex; gap: 8px; }
+.npx:not(:has(button:not([hidden]))) { display: none; }
+.mini {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent; color: var(--muted); font: 11px var(--mono);
+  text-transform: uppercase; letter-spacing: .08em; cursor: pointer;
+}
+.mini svg { width: 16px; height: 16px; }
+.mini.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent-edge); }
+.bar { position: relative; }
+.bar.seek { height: 6px; cursor: pointer; overflow: visible; touch-action: none; }
+.bar.seek::before { content: ""; position: absolute; inset: -12px 0; }
+.knob { display: none; position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); left: 0; pointer-events: none; }
+.bar.seek .knob { display: block; }
+
+/* ---- banners: sleep timer, casting ---- */
+.banners { display: flex; flex-direction: column; gap: 8px; }
+.banners:empty { display: none; }
+.banner {
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 13px;
+}
+.banner svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.banner span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banner button { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
+
+/* ---- quick strips: favourite apps, scenes ---- */
+.quick { display: flex; flex-direction: column; gap: 8px; }
+.strip { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.strip::-webkit-scrollbar { display: none; }
+.strip:empty { display: none; }
+.fav { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; background: none; border: 0; padding: 0; cursor: pointer; }
+.fav .ico { width: 48px; height: 48px; border-radius: 13px; font-size: 19px; }
+.fav span { font-size: 10px; color: var(--muted); max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.scene svg { width: 16px; height: 16px; color: var(--accent); }
+.scene:active { background: var(--surface-2); }
+
+/* ---- extra buttons row ---- */
+.row.extras { display: flex; }
+.row.extras > .key { flex: 1 1 0; min-width: 0; }
+.key.small { min-height: 48px; padding: 6px 4px; gap: 2px; }
+.key.small svg { width: 20px; height: 20px; }
+.key.small small { font-size: 9px; }
+
+/* ---- volume slider (only when the TV reports volume) ---- */
+.volslider { width: 100%; min-width: 90px; accent-color: var(--accent); }
+.rocker:has(.volslider:not([hidden])) { grid-template-columns: auto 1fr auto; }
+.rocker:has(.volslider:not([hidden])) .key { width: 56px; }
+
+/* ---- dock with three tabs ---- */
+.dock { grid-template-columns: repeat(3, 1fr); }
+
+/* ---- type sheet ---- */
+.kbdrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.kbdrow:has(.pastebtn[hidden]) { grid-template-columns: 1fr; }
+.pastebtn { min-height: 52px; width: 52px; padding: 0; }
+.chips .chip.btn { cursor: pointer; background: transparent; color: var(--ink); }
+
+/* ---- apps sheet: favourites + recents ---- */
+.appwrap { position: relative; }
+.appstar { position: absolute; top: 0; right: 6px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.appstar svg { width: 16px; height: 16px; }
+.appstar.on { color: var(--warn); }
+.appstar.on svg { fill: currentColor; }
+.apphead { grid-column: 1 / -1; font: 10px var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-top: 4px; }
+
+/* ---- more sheet ---- */
+.sect { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); }
+.sect h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.sect h3 svg { width: 18px; height: 18px; color: var(--accent); }
+.sect .chips .chip { cursor: pointer; background: transparent; color: var(--ink); font-size: 12px; padding: 7px 12px; }
+.sect .chips .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent-edge); }
+.sect .key { min-height: 44px; flex-direction: row; font-size: 14px; border-bottom-width: 2px; padding: 0 14px; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item small { color: var(--muted); font-size: 11px; }
+.item input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+.item .key { min-height: 34px; font-size: 12px; padding: 0 10px; }
+.step { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: center; }
+.step select, .step input, .sect select { height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 14px; min-width: 0; }
+.step .x { padding: 4px; }
+.sect input[type=text], .sect input[type=url] { height: 44px !important; font-size: 15px !important; }
+.sect input[type=range] { width: 100%; accent-color: var(--accent); }
+.rangelabels { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.tab.alert-soft .badge { display: block; animation: none; background: var(--warn); }
+.sheet input[type=checkbox], .sheet input[type=range] { height: auto; padding: 0; border: 0; background: none; }
+.sheet input[type=checkbox] { width: 20px; }
+
+/* now playing: app icon when the app publishes no artwork */
+.art.appicon { display: grid; place-items: center; }
+.art.appicon img { width: 64%; height: 64%; border-radius: 12px; box-shadow: 0 4px 14px var(--shadow); }
