@@ -24,6 +24,7 @@ from pathlib import Path
 import aiohttp
 import pyatv
 from aiohttp import WSMsgType, web
+from pyatv import exceptions
 from pyatv.const import (
     DeviceState,
     FeatureName,
@@ -743,6 +744,7 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
     async def _cast(self, tv, url):
         try:
             await tv.stream.play_url(url)  # returns when playback stops
+            log.info("Cast ended")
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -752,6 +754,27 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
             self.cast = None
             self._cast_task = None
             self._spawn(self.broadcast())
+
+    async def wait_cast_end(self):
+        """Follow a cast through now-playing when the TV refuses /playback-info.
+
+        tvOS reports the AirPlay player (com.apple.TVAirPlay) as the active app while a
+        cast plays. The cast has ended when that player stops or another app takes over.
+        """
+        started = False
+        deadline = time.monotonic() + 20  # give up if playback never shows up
+        while self.tv:
+            await asyncio.sleep(1)
+            p = self.playing or {}
+            airplay = "airplay" in (p.get("app_id") or "").lower()
+            active = p.get("state") in ("Playing", "Paused", "Loading", "Seeking")
+            if airplay and active:
+                started = True
+            elif started:
+                return True
+            elif time.monotonic() > deadline:
+                return False
+        return started
 
     async def stop_cast(self):
         task = self._cast_task
@@ -960,6 +983,39 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
 
 
 remote = Remote()
+
+
+def _patch_airplay_player():
+    """Work around tvOS refusing GET /playback-info (HTTP 403) during play_url.
+
+    pyatv polls /playback-info to learn when a cast ends and treats the 403 newer
+    tvOS returns as fatal, closing the connection, which stops playback at once
+    (POST /play itself succeeds). On that error, keep the connection open and
+    follow the cast through now-playing instead. Other errors behave as before.
+    """
+    try:
+        from pyatv.protocols.airplay.player import AirPlayPlayer
+    except ImportError:
+        return
+    original = getattr(AirPlayPlayer, "_wait_for_media_to_end", None)
+    if original is None or getattr(original, "_couchwand_patched", False):
+        return
+
+    async def wait_for_media_to_end(self):
+        try:
+            return await original(self)
+        except exceptions.AuthenticationError:
+            log.info("Apple TV refused /playback-info; following the cast via now playing")
+        if not await remote.wait_cast_end():
+            raise exceptions.PlaybackError(
+                "the Apple TV accepted the link but did not play it. Recent tvOS versions "
+                "can refuse AirPlay video from pyatv; use Screen Mirroring from an iPhone instead")
+
+    wait_for_media_to_end._couchwand_patched = True
+    AirPlayPlayer._wait_for_media_to_end = wait_for_media_to_end
+
+
+_patch_airplay_player()
 
 
 class Icons:

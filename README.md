@@ -151,6 +151,9 @@ All of these are in the **More** tab unless noted.
 - **Cast a link**: paste an `http(s)` link to a video or audio file or stream (for example an
   `.mp4` or `.m3u8`). The Apple TV fetches it itself, so it must be reachable from the TV. Web
   pages (a YouTube page, say) do not work; use a direct media link. **Stop** ends it.
+  Casting is a pyatv AirPlay feature, and **recent tvOS versions may refuse it**: the TV
+  accepts the link but does not play it, and the remote then says so. Screen Mirroring from an
+  iPhone always works. Casting takes over the TV, so whatever was playing stops.
 - **Scenes**: **New scene**, give it a name, and add steps: Power on, Power off, Open app,
   Press button, Wait (seconds), Set volume (%), Type text. Scenes appear as buttons on the main
   screen. "Power on" wakes the TV and waits for it to connect. "Set volume" needs a TV that
@@ -203,7 +206,7 @@ Origin check compares it with the browser's `Origin`.
 | Remote works but no now-playing info | Pair "Now playing" (AirPlay) in setup. |
 | No artwork while something plays | Some apps (YouTube, for one) publish none; the card shows the app's icon instead. |
 | No volume percentage, slider or Mute | With HDMI-CEC volume, tvOS reports no level (the server log shows `Volume reported: 50% (level not available)` once and nothing when the volume changes). Use the + and − buttons. |
-| Cast fails | Use a direct media link the Apple TV can reach (not a web page, not `localhost`). |
+| Cast fails | Use a direct media link the Apple TV can reach (not a web page, not `localhost`). If it says the TV "accepted the link but did not play it", that tvOS version refuses pyatv's AirPlay video (it also answers `GET /playback-info` with 403, which the remote works around); use Screen Mirroring from an iPhone. |
 | Power button does not wake the TV | Wake-on-LAN depends on the model and network; Ethernet works best. Or wake it with the Siri Remote once, then the remote reconnects. |
 | After removing the remote in tvOS (Settings > Remotes and Devices) | Pair again. |
 | Pairing fails with `SRPClientSession.__init__() takes 2 positional arguments` | `srptools` 2.x is installed, which pyatv 0.18 does not support. `requirements.txt` pins `srptools<2`; rebuild with `docker compose up -d --build`. |
