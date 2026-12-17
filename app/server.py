@@ -14,10 +14,12 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from pathlib import Path
 
+import aiohttp
 import pyatv
 from aiohttp import WSMsgType, web
 from pyatv.const import (
@@ -47,6 +49,14 @@ DATA = Path.home()
 PYATV_CONF = DATA / ".pyatv.conf"
 APP_CONF = DATA / "couchwand.json"
 STATIC = Path(__file__).parent / "static"
+
+# App icons: Apple TV does not expose them, so look them up on the App Store by bundle ID.
+APP_ICONS = os.environ.get("APP_ICONS", "on").strip().lower() not in ("off", "0", "false", "no")
+ICON_COUNTRIES = list(dict.fromkeys(
+    c for c in (os.environ.get("APP_ICONS_COUNTRY", "us").strip().lower(), "us") if c))
+ICON_DIR = DATA / "icons"
+ICON_MISS_TTL = 7 * 86400          # retry apps without an icon after a week
+BUNDLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
 
 COOKIE = "couchwand_session"
 # The cookie holds a value derived from the token, not the token itself.
@@ -374,7 +384,7 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
                     ({"name": a.name, "id": a.identifier} for a in apps),
                     key=lambda a: (a["name"] or "").casefold(),
                 )
-            return {"apps": self.apps}
+            return {"apps": self.apps, "icons": APP_ICONS}
         elif cmd == "launch":
             await tv.apps.launch_app(str(msg["id"]))
         else:
@@ -559,6 +569,88 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener):
 remote = Remote()
 
 
+class Icons:
+    """Fetch app icons from the iTunes Lookup API and cache them in DATA/icons."""
+
+    def __init__(self):
+        self._locks = {}
+        self._sem = asyncio.Semaphore(4)
+        self._http = None
+
+    async def close(self):
+        if self._http:
+            await self._http.close()
+
+    def _paths(self, bundle):
+        return ICON_DIR / f"{bundle}.img", ICON_DIR / f"{bundle}.none"
+
+    async def get(self, bundle):
+        """Return (bytes, mimetype) or None if the App Store has no icon."""
+        img, none = self._paths(bundle)
+        if img.exists():
+            return img.read_bytes(), _sniff(img.read_bytes()[:12])
+        if none.exists() and time.time() - none.stat().st_mtime < ICON_MISS_TTL:
+            return None
+        lock = self._locks.setdefault(bundle, asyncio.Lock())
+        async with lock, self._sem:
+            if img.exists():
+                return img.read_bytes(), _sniff(img.read_bytes()[:12])
+            data = await self._fetch(bundle)
+            if data is None:  # network trouble: try again next time
+                return None
+            ICON_DIR.mkdir(parents=True, exist_ok=True)
+            if data:
+                tmp = img.with_suffix(".tmp")
+                tmp.write_bytes(data)
+                tmp.replace(img)
+                none.unlink(missing_ok=True)
+                return data, _sniff(data[:12])
+            none.touch()
+            return None
+
+    async def _fetch(self, bundle):
+        if self._http is None:
+            self._http = aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=10),
+                headers={"User-Agent": "couchwand"},
+            )
+        for country in ICON_COUNTRIES:
+            try:
+                async with self._http.get(
+                    "https://itunes.apple.com/lookup",
+                    params={"bundleId": bundle, "country": country},
+                ) as resp:
+                    if resp.status != 200:
+                        continue
+                    found = (await resp.json(content_type=None)).get("results") or []
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+                log.debug("Icon lookup for %s failed: %s", bundle, exc)
+                return None  # network trouble: don't cache a miss
+            url = next((r.get("artworkUrl512") or r.get("artworkUrl100")
+                        for r in found if r.get("artworkUrl512") or r.get("artworkUrl100")), None)
+            if not url:
+                continue
+            url = url.replace("/512x512bb.", "/256x256bb.")
+            try:
+                async with self._http.get(url) as resp:
+                    if resp.status == 200 and resp.content_type.startswith("image/"):
+                        return await resp.read()
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                return None
+        return b""  # looked everywhere: no icon (cached as a miss)
+
+
+def _sniff(head):
+    if head.startswith(b"\x89PNG"):
+        return "image/png"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
+
+
+icons = Icons()
+
+
 # ---- auth ----------------------------------------------------------------
 
 def _authed(request):
@@ -632,6 +724,21 @@ async def artwork(request):
     return web.Response(body=data, content_type=mime, headers={"Cache-Control": "private, max-age=3600"})
 
 
+async def app_icon(request):
+    bundle = request.match_info["bundle"]
+    if not APP_ICONS or not BUNDLE_RE.match(bundle) or ".." in bundle:
+        raise web.HTTPNotFound()
+    try:
+        icon = await asyncio.wait_for(icons.get(bundle), 25)
+    except asyncio.TimeoutError:
+        icon = None
+    if not icon:
+        raise web.HTTPNotFound(headers={"Cache-Control": "private, max-age=3600"})
+    data, mime = icon
+    return web.Response(body=data, content_type=mime,
+                        headers={"Cache-Control": "private, max-age=604800"})
+
+
 def _setup_route(fn):
     async def handler(request):
         if request.content_type != "application/json":
@@ -697,6 +804,7 @@ async def on_startup(app):
 
 async def on_cleanup(app):
     await remote.stop()
+    await icons.close()
 
 
 def main():
@@ -709,6 +817,7 @@ def main():
     app.router.add_get("/", index)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/api/artwork", artwork)
+    app.router.add_get("/api/icon/{bundle}", app_icon)
     for name, fn in setup_routes.items():
         app.router.add_post(f"/api/setup/{name}", _setup_route(fn))
     app.router.add_get("/healthz", healthz)
@@ -716,8 +825,9 @@ def main():
     app.router.add_static("/static/", STATIC)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
-    log.info("Data in %s; listening on %s:%s (token %s)", DATA, BIND, PORT,
-             "required" if TOKEN else "off")
+    log.info("Data in %s; listening on %s:%s (token %s, app icons %s)", DATA, BIND, PORT,
+             "required" if TOKEN else "off",
+             f"on, store {'/'.join(ICON_COUNTRIES)}" if APP_ICONS else "off")
     web.run_app(app, host=BIND, port=PORT, print=None)
 
 

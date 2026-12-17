@@ -11,6 +11,8 @@ services:
       REMOTE_TOKEN: ${REMOTE_TOKEN:-}   # empty = no login
       TV_ID: ${TV_ID:-}               # optional: pin one device (overrides the choice made in the UI)
       TV_HOST: ${TV_HOST:-}           # optional: reach the Apple TV by IP instead of mDNS
+      APP_ICONS: ${APP_ICONS:-on}       # look up app icons on the App Store (sends bundle IDs to Apple)
+      APP_ICONS_COUNTRY: ${APP_ICONS_COUNTRY:-us}
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
     volumes:

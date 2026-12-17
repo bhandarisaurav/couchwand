@@ -3,6 +3,39 @@
 const $ = (id) => document.getElementById(id);
 const buzz = (ms = 8) => navigator.vibrate && navigator.vibrate(ms);
 
+/* ---------- theme: system / light / dark ---------- */
+
+const THEMES = ["system", "light", "dark"];
+const THEME_ICON = { system: "auto", light: "sun", dark: "moon" };
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+function getTheme() {
+  try { return THEMES.includes(localStorage.getItem("theme")) ? localStorage.getItem("theme") : "system"; }
+  catch { return "system"; }
+}
+
+function applyTheme(t) {
+  const root = document.documentElement;
+  if (t === "system") delete root.dataset.theme;
+  else root.dataset.theme = t;
+  const btn = $("themebtn");
+  btn.querySelector("use").setAttribute("href", "#i-" + THEME_ICON[t]);
+  const label = `Theme: ${t}${t === "system" ? (systemDark.matches ? " (dark)" : " (light)") : ""}`;
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(root).getPropertyValue("--bg").trim() || "#16130f";
+}
+
+$("themebtn").addEventListener("click", () => {
+  const next = THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length];
+  try { localStorage.setItem("theme", next); } catch { /* private mode */ }
+  applyTheme(next);
+  toast(`Theme: ${next}`);
+});
+systemDark.addEventListener("change", () => applyTheme(getTheme()));
+applyTheme(getTheme());
+
 /* ---------- connection ---------- */
 
 let ws = null;
@@ -320,6 +353,7 @@ $("kbdclear").addEventListener("click", () => {
 
 /* apps */
 let apps = null;
+let appIcons = false;
 const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
 
 function drawApps() {
@@ -342,6 +376,16 @@ function drawApps() {
     const name = a.name || a.id;
     ico.textContent = name.replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "•";
     ico.style.background = `hsl(${hue(a.id)} 70% 68%)`;
+    if (appIcons) {
+      const img = new Image();
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.onload = () => ico.classList.add("has-img");
+      img.onerror = () => img.remove();
+      img.src = `/api/icon/${encodeURIComponent(a.id)}`;
+      ico.append(img);
+    }
     const label = document.createElement("span");
     label.textContent = name;
     b.append(ico, label);
@@ -362,7 +406,9 @@ $("appstab").addEventListener("click", async () => {
   drawApps();
   if (apps) return;
   try {
-    apps = (await send("apps")).apps;
+    const res = await send("apps");
+    apps = res.apps;
+    appIcons = !!res.icons;
   } catch (e) {
     apps = null;
     $("apps").innerHTML = "";
