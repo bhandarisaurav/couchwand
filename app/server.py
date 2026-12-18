@@ -57,6 +57,10 @@ ENV_TV_HOST = os.environ.get("TV_HOST", "").strip() or None
 DATA = Path.home()
 PYATV_CONF = DATA / ".pyatv.conf"
 APP_CONF = DATA / "couchwand.json"
+try:
+    VERSION = (Path(__file__).parent / "VERSION").read_text().strip()
+except OSError:
+    VERSION = "dev"
 STATIC = Path(__file__).parent / "static"
 
 # App icons: Apple TV does not expose them, so look them up on the App Store by bundle ID.
@@ -420,6 +424,7 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
         connected = self.status == "connected"
         return {
             "type": "state",
+            "version": VERSION,
             "status": self.status,
             "error": self.error,
             "name": self.name,
@@ -1172,7 +1177,7 @@ async def service_worker(request):
 
 
 async def healthz(request):
-    return web.json_response({"status": remote.status})
+    return web.json_response({"status": remote.status, "version": VERSION})
 
 
 async def artwork(request):

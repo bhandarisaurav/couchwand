@@ -1,7 +1,6 @@
 services:
   couchwand:
-    build: .
-    image: couchwand:local
+    image: ghcr.io/bhandarisaurav/couchwand:latest
     container_name: couchwand
     # Host networking so pyatv can use mDNS/multicast to find and talk to the Apple TV.
     network_mode: host
@@ -16,5 +15,5 @@ services:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
     volumes:
-      - ./data:/data                    # pairing credentials + settings (git-ignored)
+      - ./data:/data                    # pairing credentials + settings (keep private)
     restart: unless-stopped

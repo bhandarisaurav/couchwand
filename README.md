@@ -4,6 +4,10 @@ A self-hosted web remote for Apple TV. Open it on your phone, add it to your hom
 it works like an app. It runs in Docker and uses [pyatv](https://pyatv.dev) and
 [aiohttp](https://docs.aiohttp.org).
 
+On iPhone and iPad, Apple's own remote in Control Center is the better choice. Couchwand is for
+everything else: Android phones, desktops, tablets and guests' phones, with nothing to install
+and pairing done in the browser.
+
 - **Touchpad**: swipe to move (long swipes move several steps), tap to select, hold for the
   context menu
 - **Buttons**: Back (hold for the top menu), Home (hold for Control Center), Play/Pause,
@@ -52,11 +56,19 @@ HDMI-CEC volume, and so on) are hidden rather than shown as broken buttons.
 
 ## Quick start
 
+No clone needed: the image is on GHCR (`ghcr.io/bhandarisaurav/couchwand`) and Docker Hub,
+for amd64 and arm64.
+
 ```sh
-git clone <this repo> && cd couchwand
-cp .env.example .env          # optional: set REMOTE_TOKEN, PORT
-docker compose up -d --build
+mkdir couchwand && cd couchwand
+curl -fsSLO https://raw.githubusercontent.com/bhandarisaurav/couchwand/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/bhandarisaurav/couchwand/main/.env.example -o .env
+# optional: edit .env to set REMOTE_TOKEN, PORT
+docker compose up -d
 ```
+
+To build from source instead: clone the repo and run
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build`.
 
 Open `http://<docker-host-ip>:8095`. On first run the setup screen opens by itself:
 
@@ -209,7 +221,7 @@ Origin check compares it with the browser's `Origin`.
 | Cast fails | Use a direct media link the Apple TV can reach (not a web page, not `localhost`). If it says the TV "accepted the link but did not play it", that tvOS version refuses pyatv's AirPlay video (it also answers `GET /playback-info` with 403, which the remote works around); use Screen Mirroring from an iPhone. |
 | Power button does not wake the TV | Wake-on-LAN depends on the model and network; Ethernet works best. Or wake it with the Siri Remote once, then the remote reconnects. |
 | After removing the remote in tvOS (Settings > Remotes and Devices) | Pair again. |
-| Pairing fails with `SRPClientSession.__init__() takes 2 positional arguments` | `srptools` 2.x is installed, which pyatv 0.18 does not support. `requirements.txt` pins `srptools<2`; rebuild with `docker compose up -d --build`. |
+| Pairing fails with `SRPClientSession.__init__() takes 2 positional arguments` | `srptools` 2.x is installed, which pyatv 0.18 does not support. `requirements.txt` pins `srptools<2`; pull the current image (`docker compose pull && docker compose up -d`). |
 | Permission errors on `./data` | Set `PUID`/`PGID` to the owner you want and restart; the entrypoint fixes ownership. |
 
 Logs: `docker compose logs -f couchwand`.
@@ -235,7 +247,7 @@ up automatically.
 | `POST /api/setup/forget` | `{id}` → delete that TV's credentials |
 | `GET /share` | Web Share Target: redirects to `/?cast=<first link in the shared text>` |
 | `GET /sw.js` | Service worker (offline page, instant start; HTTPS only) |
-| `GET /healthz` | `{"status": "connected" \| "searching" \| "setup" \| "error"}`; used by the Docker healthcheck |
+| `GET /healthz` | `{"status": "connected" \| "searching" \| "setup" \| "error", "version": "1.0.0"}`; used by the Docker healthcheck |
 
 WebSocket commands:
 
@@ -254,11 +266,20 @@ WebSocket commands:
 ## Updating
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-Pairings in `./data` are kept.
+Pairings in `./data` are kept. To stay on one version, replace `latest` in
+`docker-compose.yml` with a release tag such as `1.0.0`. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
+## Known limits
+
+- Couchwand depends on [pyatv](https://github.com/postlund/pyatv) keeping up with tvOS. A
+  tvOS update can break a feature until pyatv catches up; casting a link is already refused by
+  recent tvOS versions.
+- With HDMI-CEC volume, tvOS reports no volume level, so only the + and − buttons show.
 
 ## Credits
 

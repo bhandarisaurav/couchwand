@@ -1,5 +1,10 @@
 FROM python:3.15-slim
 
+LABEL org.opencontainers.image.title="Couchwand" \
+      org.opencontainers.image.description="Self-hosted web remote for Apple TV, built on pyatv" \
+      org.opencontainers.image.source="https://github.com/bhandarisaurav/couchwand" \
+      org.opencontainers.image.licenses="MIT"
+
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     HOME=/data PUID=1000 PGID=1000
 

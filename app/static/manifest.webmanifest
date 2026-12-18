@@ -1,6 +1,6 @@
 {
   "name": "Couchwand",
-  "short_name": "Remote",
+  "short_name": "Couchwand",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

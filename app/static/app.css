@@ -399,3 +399,4 @@ body.offline .pad, body.offline .row, body.offline .rocker { opacity: .45; }
 
 /* now playing: app icon when the app publishes no artwork, filling the art box */
 .art.appicon img { width: 100%; height: 100%; object-fit: cover; }
+#version { margin: 0; font-size: 12px; text-align: center; }

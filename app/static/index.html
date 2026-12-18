@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Remote">
+  <meta name="apple-mobile-web-app-title" content="Couchwand">
   <title>Couchwand</title>
   <script>
     // Apply the saved theme before first paint (no flash). "system" = follow the OS.
@@ -16,7 +16,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/static/icon.svg">
-  <link rel="stylesheet" href="/static/app.css?v=8">
+  <link rel="stylesheet" href="/static/app.css?v=9">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -173,10 +173,11 @@
   <section class="sheet tall" id="setupsheet" hidden>
     <header><h2 id="setuptitle">Setup</h2><button class="x" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
     <div class="setup" id="setup"></div>
+    <p class="muted" id="version"></p>
   </section>
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>

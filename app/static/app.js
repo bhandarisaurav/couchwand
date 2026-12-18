@@ -98,6 +98,7 @@ function render(s) {
   $("status").textContent = s.status === "error" && s.error ? s.error : label;
   $("status").title = s.error || "";
   $("name").textContent = s.name || "Apple TV";
+  $("version").textContent = `Couchwand ${s.version}`;
   document.body.classList.toggle("offline", s.status !== "connected");
   document.querySelector(".power").classList.toggle("on", s.power === "On");
 
