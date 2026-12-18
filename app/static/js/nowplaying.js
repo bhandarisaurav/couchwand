@@ -1,17 +1,28 @@
-// Now playing card: title, artwork, live progress, seek by dragging, shuffle and repeat.
+// Now playing card: title, artwork, live progress, seek by dragging, shuffle and repeat; screen mirroring.
 
 import { $, buzz, fmtTime } from "./dom.js";
 import { fire } from "./connection.js";
 import { state, subscribe } from "./store.js";
 
 const REPEAT_ORDER = ["Off", "All", "Track"];
+// tvOS reports only this receiver app, with no title or progress, while a phone mirrors its screen.
+const AIRPLAY_RECEIVER = "com.apple.TVAirPlay";
 let lastArt = null;
 
 function render(s) {
   const p = s.playing;
-  const active = p && (p.title || p.app) && p.state && p.state !== "Idle";
+  const mirroring = !!p && !p.title && !p.app && p.app_id === AIRPLAY_RECEIVER;
+  const active = p && (p.title || p.app || mirroring) && p.state && p.state !== "Idle";
   $("np").hidden = !active;
-  if (active) {
+  $("npbarwrap").hidden = $("nppos").parentElement.hidden = mirroring;
+  $("art").classList.toggle("mirror", mirroring);
+  $("articon").toggleAttribute("hidden", !mirroring); // SVG elements have no .hidden property
+  if (active && mirroring) {
+    $("npapp").textContent = "AirPlay";
+    $("nptitle").textContent = "Screen mirroring";
+    $("npline").textContent = "From a phone or computer";
+    renderArt(p, false);
+  } else if (active) {
     $("npapp").textContent = p.app || (p.media && p.media !== "Unknown" ? p.media : "");
     $("nptitle").textContent = p.title || p.app || "Playing";
     const ep = p.season && p.episode ? `S${p.season} E${p.episode}` : "";

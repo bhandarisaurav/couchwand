@@ -1322,6 +1322,19 @@ body.offline .rocker {
   width: 20px;
 }
 
+/* now playing: AirPlay icon while a phone or computer mirrors its screen */
+.art.mirror {
+  display: grid;
+  place-items: center;
+  background: var(--line);
+  color: var(--accent);
+}
+.art.mirror svg {
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.8;
+}
+
 /* now playing: app icon when the app publishes no artwork, filling the art box */
 .art.appicon img {
   width: 100%;

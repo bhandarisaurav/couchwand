@@ -20,7 +20,8 @@ and pairing done in the browser.
   Recently used apps come first; star an app to pin it to the main screen.
 - **Now playing**: title, show/episode or artist, app, progress and artwork (or the app's icon
   when the app publishes no artwork, as YouTube does), updated live. Drag the progress bar to
-  seek; shuffle and repeat toggles appear for music.
+  seek; shuffle and repeat toggles appear for music. While a phone or computer mirrors its
+  screen, the card says "Screen mirroring" (tvOS reports no title or progress for it).
 - **Volume level**: when the TV reports its volume (sound going to AirPlay speakers or a
   HomePod), the percentage shows between the volume buttons with a slider under it, and Mute
   appears. With HDMI-CEC volume (the TV's own volume) tvOS does not report the level, so only

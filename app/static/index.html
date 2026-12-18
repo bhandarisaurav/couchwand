@@ -125,6 +125,10 @@
           <path d="M5 18h14M12 14l-5 6h10z" />
           <path d="M4 15V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9" />
         </symbol>
+        <symbol id="i-airplay" viewBox="0 0 24 24">
+          <path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+          <path d="M12 14.5 17 21H7z" fill="currentColor" stroke-width="1.2" />
+        </symbol>
         <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></symbol>
         <symbol id="i-paste" viewBox="0 0 24 24">
           <rect x="5" y="4" width="14" height="17" rx="2" />
@@ -161,7 +165,9 @@
       </header>
 
       <section class="np" id="np" hidden>
-        <div class="art" id="art"><img id="artimg" alt="" /></div>
+        <div class="art" id="art">
+          <img id="artimg" alt="" /><svg id="articon" hidden><use href="#i-airplay" /></svg>
+        </div>
         <div class="meta">
           <div class="app" id="npapp"></div>
           <div class="title" id="nptitle"></div>
