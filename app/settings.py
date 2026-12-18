@@ -34,10 +34,6 @@ class Settings:
                 self.data[key] = value
         self.save()
 
-    def clear(self):
-        self.data = {}
-        self.save()
-
     def add_recent(self, bundle):
         recents = self.data.get("recents", [])
         if recents and recents[0] == bundle:

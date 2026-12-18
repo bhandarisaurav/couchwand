@@ -137,6 +137,10 @@ root.
   Scripts can send `Authorization: Bearer <token>`.
 - Cross-site WebSocket connections and setup requests are refused (Origin check, JSON-only
   setup API), with or without a token.
+- Without a token, the server only answers when it is opened by IP address, `localhost`, a
+  single-label name or a name ending in `.local`, `.lan`, `.home.arpa` or `.internal`. This
+  blocks DNS rebinding, where a website points its own domain at your server. To use any other
+  domain name (for example through a reverse proxy), set `REMOTE_TOKEN`.
 - Do not expose the port to the internet. For remote access use a VPN (WireGuard, NetBird,
   Tailscale) or a reverse proxy with its own authentication, and set `REMOTE_TOKEN`.
 
@@ -212,7 +216,9 @@ Proxmox host itself. Host networking inside the LXC is enough for mDNS.
 
 The remote uses a WebSocket at `/ws`; enable WebSocket support in the proxy (in Nginx Proxy
 Manager: "Websockets Support"). The proxy must pass the original `Host` header, because the
-Origin check compares it with the browser's `Origin`.
+Origin check compares it with the browser's `Origin`. On a public domain name (anything not
+listed under [Security](#security)), set `REMOTE_TOKEN`; without it the server refuses the
+request.
 
 ## Troubleshooting
 

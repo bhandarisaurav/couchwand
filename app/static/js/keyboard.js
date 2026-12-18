@@ -25,6 +25,7 @@ function rememberText(t) {
 }
 
 function setText(text) {
+  clearTimeout(typeTimer); // a pending send would overwrite this text
   $("kbdinput").value = text;
   fire("text_set", { text });
 }
@@ -92,6 +93,7 @@ export function initKeyboard() {
   });
   $("kbdsend").addEventListener("click", submit);
   $("kbdclear").addEventListener("click", () => {
+    clearTimeout(typeTimer);
     input.value = "";
     fire("text_clear");
     input.focus();

@@ -352,9 +352,12 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
     async def notify(self, text):
         await self._send_all({"type": "toast", "text": text})
 
-    async def artwork_bytes(self):
+    async def artwork_bytes(self, wanted=None):
+        """Current artwork, or None if it is no longer the one asked for (browsers cache it by id)."""
         tv = self.require()
         art_id = tv.metadata.artwork_id
+        if wanted and wanted != art_id:
+            return None
         if self.artwork and self.artwork[0] == art_id:
             return self.artwork[1:]
         art = await tv.metadata.artwork(width=600, height=600)

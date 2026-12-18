@@ -2,9 +2,11 @@
 
 import asyncio
 import hmac
+import ipaddress
 import json
 import logging
 import re
+from urllib.parse import quote
 
 from aiohttp import WSMsgType, web
 
@@ -27,6 +29,7 @@ log = logging.getLogger("couchwand")
 REMOTE = web.AppKey("remote", object)
 ICONS = web.AppKey("icons", object)
 COOKIE_MAX_AGE = 400 * 86400
+LAN_SUFFIXES = (".local", ".lan", ".home.arpa", ".internal")  # nobody can register these publicly
 
 
 def _error(exc):
@@ -50,6 +53,20 @@ def _same_origin(request):
     return not origin or origin.split("://", 1)[-1] == request.host
 
 
+def _local_host(request):
+    """Host is an IP, localhost, a single-label name or one under a LAN-only suffix.
+
+    Without a token this stops DNS rebinding: a site whose domain is pointed at this
+    server sends Origin and Host with its own name, so the Origin check alone passes.
+    """
+    host = request.url.host or ""
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        return "." not in host or host.endswith(LAN_SUFFIXES)
+
+
 def _login(bad=False):
     note = '<p class="bad">That token did not match.</p>' if bad else ""
     html = (STATIC / "login.html").read_text().replace("<!--NOTE-->", note)
@@ -61,6 +78,12 @@ async def auth_middleware(request, handler):
     # Refuse cross-site writes and WebSockets even without a token.
     if (request.method != "GET" or request.path == "/ws") and not _same_origin(request):
         return web.json_response({"error": "cross-origin request refused"}, status=403)
+
+    if not TOKEN and not _local_host(request):
+        return web.json_response(
+            {"error": "Open the remote by IP address or a local name, or set REMOTE_TOKEN to use a domain name"},
+            status=403,
+        )
 
     if not TOKEN or request.path in PUBLIC_PATHS:
         return await handler(request)
@@ -100,7 +123,7 @@ async def share(request):
     """Web Share Target: shared links open the Cast sheet."""
     shared = request.query.get("url") or request.query.get("text") or ""
     found = re.search(r"https?://\S+", shared)
-    raise web.HTTPFound("/?cast=" + found.group(0) if found else "/")
+    raise web.HTTPFound("/?cast=" + quote(found.group(0), safe="") if found else "/")
 
 
 async def healthz(request):
@@ -109,7 +132,7 @@ async def healthz(request):
 
 async def artwork(request):
     try:
-        art = await asyncio.wait_for(request.app[REMOTE].artwork_bytes(), 10)
+        art = await asyncio.wait_for(request.app[REMOTE].artwork_bytes(request.query.get("id")), 10)
     except Exception:  # noqa: BLE001
         art = None
     if not art:

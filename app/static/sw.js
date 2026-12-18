@@ -53,7 +53,8 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(e.request)
         .then((resp) => {
-          if (resp.ok) caches.open(CACHE).then((c) => c.put("/", resp.clone()));
+          // Only the app page itself becomes the offline copy, not /healthz or a file opened directly.
+          if (resp.ok && url.pathname === "/") caches.open(CACHE).then((c) => c.put("/", resp.clone()));
           return resp;
         })
         .catch(async () => (await caches.match("/")) || caches.match("/static/offline.html")),

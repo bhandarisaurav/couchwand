@@ -88,7 +88,9 @@ class Icons:
                 continue
             try:
                 async with self._http.get(url.replace("/512x512bb.", "/256x256bb.")) as resp:
-                    if resp.status == 200 and resp.content_type.startswith("image/"):
+                    if resp.status != 200:  # CDN trouble: try again next time, don't cache a miss
+                        return None
+                    if resp.content_type.startswith("image/"):
                         return await resp.read()
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 return None

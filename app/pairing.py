@@ -79,6 +79,8 @@ class Pairing:
             "protocol": protocol_key,
             "host": host,  # typed under "Not listed?": mDNS may never find this TV
         }
+        # Close an abandoned pairing; cancel() ignores a session that already finished.
+        asyncio.get_running_loop().call_later(PAIRING_TTL, lambda: self.remote.spawn(self.cancel(sid)))
         try:
             await handler.begin()
         except Exception:
@@ -151,6 +153,7 @@ class Pairing:
         self.scanned.pop(identifier, None)
         device = remote.settings.get("device")
         if device and matches(conf, device):
-            remote.settings.clear()
+            # Keep scenes, pinned and recent apps: they are not tied to one TV.
+            remote.settings.update(device=None, name=None, host=None, mac=None)
         log.info("Forgot credentials for %s", conf.name)
         remote.reconnect()

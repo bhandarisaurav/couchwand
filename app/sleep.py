@@ -26,6 +26,8 @@ class SleepTimer:
             self._task = None
 
     async def set(self, mode=None, minutes=30):
+        if mode not in ("cancel", "end"):
+            minutes = min(600, max(1, int(float(minutes))))  # bad input raises before the old timer is touched
         self.cancel()
         if mode == "cancel":
             self.state = None
@@ -33,7 +35,6 @@ class SleepTimer:
             self.state = {"mode": "end", "at": None}
             self._task = asyncio.create_task(self._expire(END_OF_SHOW_LIMIT))
         else:
-            minutes = min(600, max(1, int(float(minutes))))
             self.state = {"mode": "timer", "at": time.time() + minutes * 60}
             self._task = asyncio.create_task(self._turn_off_after(minutes * 60))
         await self.remote.broadcast()

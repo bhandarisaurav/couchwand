@@ -17,6 +17,7 @@ os.environ["APP_ICONS"] = "off"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
+from yarl import URL  # noqa: E402
 
 import commands  # noqa: E402
 from scenes import clean_scenes  # noqa: E402
@@ -93,6 +94,139 @@ class AnnounceTests(unittest.TestCase):
         self.assertEqual(lan_ip("10.1.2.3"), "10.1.2.3")  # BIND wins
         ip = lan_ip("0.0.0.0")
         self.assertTrue(ip is None or ip.count(".") == 3)
+
+
+class PairingTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        from pairing import Pairing
+
+        async def noop():
+            pass
+
+        class Storage:
+            removed = []
+
+            async def get_settings(self, conf):
+                return conf.name
+
+            async def remove_settings(self, settings):
+                self.removed.append(settings)
+
+        self.settings = Settings(Path(tempfile.mkdtemp()) / "s.json")
+        self.remote = SimpleNamespace(
+            settings=self.settings,
+            storage=Storage(),
+            reload_storage=noop,
+            save_storage=noop,
+            reconnect=lambda: None,
+            spawn=lambda coro: asyncio.ensure_future(coro),
+        )
+        self.pairing = Pairing(self.remote)
+        self.conf = SimpleNamespace(identifier="AA", all_identifiers=["AA", "BB"], name="TV")
+
+    async def test_forget_keeps_scenes_and_apps(self):
+        scene = {"name": "Movie", "steps": [{"type": "power_on"}]}
+        self.settings.update(
+            device="BB", name="TV", mac="aa:bb", scenes=[scene], favorites=[{"id": "a.b", "name": "B"}]
+        )
+        self.pairing.scanned = {"AA": self.conf}
+        await self.pairing.forget("AA")
+        self.assertEqual(self.remote.storage.removed, ["TV"])
+        self.assertIsNone(self.settings.get("device"))
+        self.assertIsNone(self.settings.get("mac"))
+        self.assertEqual(self.settings.get("scenes"), [scene])
+        self.assertEqual(self.settings.get("favorites"), [{"id": "a.b", "name": "B"}])
+
+    async def test_select_needs_companion_pairing(self):
+        self.conf.get_service = lambda proto: None
+        self.pairing.scanned = {"AA": self.conf}
+        with self.assertRaises(RuntimeError):
+            await self.pairing.select("AA")
+        self.assertIsNone(self.settings.get("device"))
+
+    async def test_pairing_by_ip_remembers_the_ip(self):
+        import pairing
+        from pyatv.const import PairingRequirement
+
+        async def nothing():
+            pass
+
+        handler = SimpleNamespace(
+            begin=nothing,
+            finish=nothing,
+            close=nothing,
+            device_provides_pin=True,
+            has_paired=True,
+            pin=lambda pin: None,
+        )
+        self.conf.get_service = lambda proto: SimpleNamespace(pairing=PairingRequirement.Mandatory)
+        self.pairing.scanned = {"AA": self.conf}
+
+        async def pair(*args, **kwargs):
+            return handler
+
+        with mock.patch.object(pairing.pyatv, "pair", pair):
+            sid = (await self.pairing.begin("AA", "companion", "10.0.0.50"))["session"]
+            await self.pairing.finish(sid, "1234")
+        self.assertEqual(self.settings.get("device"), "AA")
+        self.assertEqual(self.settings.get("host"), "10.0.0.50")
+
+    async def test_abandoned_pairing_is_closed(self):
+        import pairing
+        from pyatv.const import PairingRequirement
+
+        closed = []
+
+        async def begin():
+            pass
+
+        async def close():
+            closed.append(True)
+
+        handler = SimpleNamespace(begin=begin, close=close, device_provides_pin=True)
+        self.conf.get_service = lambda proto: SimpleNamespace(pairing=PairingRequirement.Mandatory)
+        self.pairing.scanned = {"AA": self.conf}
+
+        async def pair(*args, **kwargs):
+            return handler
+
+        with mock.patch.object(pairing, "PAIRING_TTL", 0.01), mock.patch.object(pairing.pyatv, "pair", pair):
+            out = await self.pairing.begin("AA", "companion")
+            self.assertEqual(out["mode"], "enter_pin")
+            await asyncio.sleep(0.05)
+        self.assertEqual(closed, [True])
+        self.assertEqual(self.pairing.sessions, {})
+
+
+class IconTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_download_is_not_cached_as_missing(self):
+        import icons
+
+        class Resp:
+            def __init__(self, status, body):
+                self.status, self.body, self.content_type = status, body, "image/png"
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                pass
+
+            async def json(self, content_type=None):
+                return self.body
+
+        class Http:
+            def get(self, url, params=None):
+                if params:  # the lookup works, the image CDN does not
+                    return Resp(200, {"results": [{"artworkUrl512": "https://img/512x512bb.png"}]})
+                return Resp(503, None)
+
+        d = Path(tempfile.mkdtemp())
+        with mock.patch.object(icons, "ICON_DIR", d):
+            store = icons.Icons()
+            store._http = Http()
+            self.assertIsNone(await store.get("com.x.y"))
+        self.assertFalse((d / "com.x.y.none").exists())
 
 
 class CommandTests(unittest.IsolatedAsyncioTestCase):
@@ -212,6 +346,15 @@ class SleepTimerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.timer.state)
         self.assertIsNone(self.timer._task)
 
+    async def test_bad_minutes_keep_the_old_timer(self):
+        await self.timer.set("timer", 30)
+        before = self.timer.state
+        with self.assertRaises(ValueError):
+            await self.timer.set("timer", "abc")
+        self.assertEqual(self.timer.state, before)
+        self.assertFalse(self.timer._task.done())
+        self.timer.cancel()
+
     async def test_end_of_show_turns_off_when_playback_stops(self):
         await self.timer.set("end")
         self.timer.on_playstatus(self.status(self.DeviceState.Playing, 10, 100))
@@ -235,6 +378,19 @@ class SceneRunTests(unittest.TestCase):
         for bad in (None, "x", 5, -2):
             with self.assertRaises(ValueError):
                 Scenes(remote).run(bad)
+
+
+class ArtworkTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stale_artwork_id_is_not_served(self):
+        from remote import Remote
+
+        async def art(width, height):
+            return SimpleNamespace(bytes=b"img", mimetype="image/png")
+
+        remote = Remote()
+        remote.tv = SimpleNamespace(metadata=SimpleNamespace(artwork_id="new", artwork=art))
+        self.assertIsNone(await remote.artwork_bytes("old"))
+        self.assertEqual(await remote.artwork_bytes("new"), (b"img", "image/png"))
 
 
 class AuthTests(unittest.IsolatedAsyncioTestCase):
@@ -314,13 +470,22 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             # Cross-site writes are refused even without a token.
             evil = await client.post("/api/setup/scan", json={}, headers={"Origin": "http://evil.example"})
             self.assertEqual(evil.status, 403)
+            # DNS rebinding: a public domain pointed at this server, with a matching Origin.
+            rebound = {"Host": "evil.example:8095", "Origin": "http://evil.example:8095"}
+            self.assertEqual((await client.post("/api/setup/scan", json={}, headers=rebound)).status, 403)
+            self.assertEqual((await client.get("/", headers={"Host": "evil.example"})).status, 403)
+            self.assertEqual((await client.get("/healthz", headers={"Host": "tv.home.arpa"})).status, 200)
             self.assertEqual((await client.post("/api/setup/nope", json={})).status, 404)
             pair = await client.post("/api/setup/pair", json={"id": "x", "protocol": "telnet"})
             self.assertEqual(pair.status, 400)
             self.assertIn("protocol", (await pair.json())["error"])
             # A shared link opens the Cast sheet.
             share = await client.get("/share?text=watch%20https://a.example/v.mp4%20now", allow_redirects=False)
-            self.assertEqual(share.headers["Location"], "/?cast=https://a.example/v.mp4")
+            self.assertEqual(URL(share.headers["Location"]).query["cast"], "https://a.example/v.mp4")
+            signed = await client.get(
+                "/share", params={"url": "https://a.example/v.mp4?sig=1&exp=2#t"}, allow_redirects=False
+            )
+            self.assertEqual(URL(signed.headers["Location"]).query["cast"], "https://a.example/v.mp4?sig=1&exp=2#t")
             self.assertEqual((await client.get("/api/icon/com.x.y")).status, 404)  # APP_ICONS=off
             ws = await client.ws_connect("/ws")
             await ws.receive_json(timeout=5)
