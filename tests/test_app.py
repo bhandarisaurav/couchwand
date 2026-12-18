@@ -102,6 +102,32 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
             await commands.dispatch(remote, {"cmd": "format_disk"})
 
 
+class CastTests(unittest.IsolatedAsyncioTestCase):
+    async def test_second_cast_keeps_its_state(self):
+        import asyncio
+        from cast import Caster
+
+        async def play_url(url):
+            await asyncio.sleep(60)
+
+        async def noop():
+            pass
+
+        tv = SimpleNamespace(stream=SimpleNamespace(play_url=play_url))
+        remote = SimpleNamespace(require=lambda: tv, broadcast=noop,
+                                 spawn=lambda coro: asyncio.ensure_future(coro))
+        caster = Caster(remote)
+        caster.start("http://a/1.mp4")
+        await asyncio.sleep(0)
+        caster.start("http://a/2.mp4")
+        await asyncio.sleep(0.01)   # let the first cast's cancellation finish
+        self.assertEqual(caster.current, {"url": "http://a/2.mp4"})
+        self.assertIsNotNone(caster._task)
+        caster.cancel()
+        await asyncio.sleep(0.01)
+        self.assertIsNone(caster.current)
+
+
 class AppTests(unittest.IsolatedAsyncioTestCase):
     async def test_health_page_and_websocket(self):
         from server import build_app

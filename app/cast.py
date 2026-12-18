@@ -45,9 +45,11 @@ class Caster:
             log.info("Cast failed: %s", exc)
             await self.remote.notify(f"Cast failed: {exc}")
         finally:
-            self.current = None
-            self._task = None
-            self.remote.spawn(self.remote.broadcast())
+            # A cancelled cast finishes after start() set up the next one: leave that one alone.
+            if self._task is asyncio.current_task():
+                self.current = None
+                self._task = None
+                self.remote.spawn(self.remote.broadcast())
 
     async def stop(self):
         self.cancel()
