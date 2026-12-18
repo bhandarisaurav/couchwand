@@ -70,7 +70,14 @@ docker compose up -d
 To build from source instead: clone the repo and run
 `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build`.
 
-Open `http://<docker-host-ip>:8095`. On first run the setup screen opens by itself:
+Open **`http://couchwand.local:8095`** on your phone or computer. The server announces that name
+on your network (mDNS), so you don't need its IP. If the name doesn't open (some older Android
+phones don't support `.local` names), use `http://<docker-host-ip>:8095`; the server also prints
+both addresses when it starts (`docker compose logs couchwand`). Docker Desktop on macOS or
+Windows keeps the container in a VM, so there `couchwand.local` does not work: turn on host
+networking in Docker Desktop and open `http://localhost:8095` on that computer.
+
+On first run the setup screen opens by itself:
 
 1. Your Apple TV appears in the list. If it doesn't, type its IP address under
    "Not listed?".
@@ -228,10 +235,23 @@ Logs: `docker compose logs -f couchwand`.
 
 ## How it works
 
-`app/server.py` keeps one pyatv connection to the chosen Apple TV and shares it with every
-open browser. If the connection drops it reconnects with backoff, and it rereads
-`.pyatv.conf` whenever the file changes, so command-line pairings and re-pairings are picked
-up automatically.
+The server keeps one pyatv connection to the chosen Apple TV and shares it with every open
+browser. If the connection drops it reconnects with backoff.
+
+| File | Role |
+|---|---|
+| `app/server.py` | Entry point: builds the aiohttp app and runs it |
+| `app/config.py` | Environment variables, file locations, limits |
+| `app/remote.py` | `Remote`: the shared connection, pyatv listeners, the state pushed to browsers |
+| `app/commands.py` | WebSocket commands, one handler each, registered with `@command("name")` |
+| `app/pairing.py`, `sleep.py`, `cast.py`, `scenes.py`, `outputs.py` | One feature each, holding a reference to the `Remote` |
+| `app/settings.py`, `devices.py`, `icons.py` | Settings file, pyatv helpers, App Store icon cache |
+| `app/routes.py` | Access token, HTTP endpoints, the WebSocket |
+| `app/announce.py` | Announces `couchwand.local` on the LAN (mDNS) |
+| `app/static/js/` | Browser ES modules: `main.js` wires them; `store.js` holds the latest state and notifies the modules that render it |
+
+To add a command: write a handler in `commands.py` with `@command("name")`, then call
+`fire("name", {...})` from a module in `static/js/`.
 
 | Endpoint | Purpose |
 |---|---|
@@ -262,6 +282,14 @@ WebSocket commands:
 | Outputs, profiles | `outputs` `outputs_set {ids}` `accounts` `account_switch {id}` |
 | Sleep, cast | `sleep {minutes}` / `sleep {mode: "end"\|"cancel"}` `cast {url}` `cast_stop` |
 | Scenes | `scenes_save {scenes}` `scene_run {index}` |
+
+## Development
+
+```sh
+pip install -r requirements.txt
+python -m unittest discover -s tests          # tests
+HOME=$PWD/data python app/server.py           # run without Docker (pairings go to ./data)
+```
 
 ## Updating
 

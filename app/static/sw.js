@@ -1,7 +1,8 @@
 // Couchwand service worker: opens instantly from the home screen and shows an
 // offline page when the server can't be reached. Only active over HTTPS (or localhost).
-const CACHE = "couchwand-v9";
-const SHELL = ["/", "/static/app.css?v=9", "/static/app.js?v=9", "/static/icon.svg", "/static/offline.html", "/manifest.webmanifest"];
+const CACHE = "couchwand-v10";
+const SHELL = ["/", "/static/app.css", "/static/icon.svg", "/static/offline.html", "/manifest.webmanifest",
+  "/static/js/apps.js", "/static/js/connection.js", "/static/js/controls.js", "/static/js/dom.js", "/static/js/keyboard.js", "/static/js/keys.js", "/static/js/main.js", "/static/js/more.js", "/static/js/nowplaying.js", "/static/js/scenes.js", "/static/js/setup.js", "/static/js/sheets.js", "/static/js/store.js", "/static/js/theme.js", "/static/js/touchpad.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
