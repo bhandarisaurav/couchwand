@@ -286,10 +286,26 @@ WebSocket commands:
 ## Development
 
 ```sh
-pip install -r requirements.txt
+pip install -r requirements-dev.txt           # app deps + ruff
+npm ci                                        # ESLint + Prettier (dev only)
 python -m unittest discover -s tests          # tests
 HOME=$PWD/data python app/server.py           # run without Docker (pairings go to ./data)
 ```
+
+Before opening a pull request, run the same checks CI runs:
+
+```sh
+ruff check . && ruff format --check .         # Python lint and format (ruff format . fixes)
+npm run lint                                  # browser code lint and format (npm run format fixes)
+python -m unittest discover -s tests
+```
+
+CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: Python lint,
+format and tests; ESLint and Prettier; shellcheck and actionlint; and a Docker build that
+starts the container and checks `/healthz`. Dependabot opens monthly update PRs.
+
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` hides formatting-only commits
+from `git blame`.
 
 ## Updating
 

@@ -1,19 +1,91 @@
 name: CI
+
+# Runs on every pull request (from branches and forks) and on pushes to main.
+# Make these checks required in Settings > Branches so PRs can't merge red.
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels its older run; runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  python:
+    name: Python lint, format, tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
-        with: { python-version: "3.15" }
+        with:
+          python-version: "3.15"   # same as the Docker image
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check --output-format=github .
+      - name: Format (ruff format)
+        run: ruff format --check --diff .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+  web:
+    name: Browser code lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: "22" }
-      - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests
-      - run: for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done
-      - run: docker build -t couchwand:ci .
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Lint (ESLint)
+        run: npx eslint app/static eslint.config.js
+      - name: Format (Prettier)
+        run: npx prettier --check app/static
+      - name: Syntax check
+        run: for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done
+
+  scripts:
+    name: Shell scripts and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: shellcheck (preinstalled on the runner)
+        run: shellcheck entrypoint.sh
+      - name: actionlint (GitHub workflow files)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -no-color
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: couchwand:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Container starts and answers /healthz
+        run: |
+          docker run -d --name smoke -p 8095:8095 couchwand:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8095/healthz; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs smoke
+          exit 1
