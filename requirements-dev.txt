@@ -1,0 +1,3 @@
+# Dev tools for lint and format checks (CI runs the same pins).
+-r requirements.txt
+ruff==0.17.8

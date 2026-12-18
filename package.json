@@ -1,0 +1,16 @@
+{
+  "name": "couchwand-dev",
+  "private": true,
+  "description": "Dev tools only (lint and format for app/static). The app itself has no npm dependencies.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint app/static eslint.config.js && prettier --check app/static",
+    "format": "prettier --write app/static"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.6.0"
+  }
+}

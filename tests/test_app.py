@@ -1,12 +1,15 @@
 """Run with: python -m unittest discover -s tests (needs requirements.txt installed)."""
 
+import asyncio
 import os
 import re
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 HOME = tempfile.mkdtemp()
 os.environ["HOME"] = HOME              # config.DATA is $HOME; keep tests out of the real one
@@ -104,7 +107,6 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
 
 class CastTests(unittest.IsolatedAsyncioTestCase):
     async def test_second_cast_keeps_its_state(self):
-        import asyncio
         from cast import Caster
 
         async def play_url(url):
@@ -126,6 +128,99 @@ class CastTests(unittest.IsolatedAsyncioTestCase):
         caster.cancel()
         await asyncio.sleep(0.01)
         self.assertIsNone(caster.current)
+
+
+class SleepTimerTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        from pyatv.const import DeviceState
+        from sleep import SleepTimer
+
+        self.DeviceState = DeviceState
+        self.turned_off = []
+
+        async def turn_off():
+            self.turned_off.append(True)
+
+        async def noop():
+            pass
+
+        tv = SimpleNamespace(power=SimpleNamespace(turn_off=turn_off))
+        self.remote = SimpleNamespace(require=lambda: tv, broadcast=noop,
+                                      spawn=lambda coro: asyncio.ensure_future(coro))
+        self.timer = SleepTimer(self.remote)
+
+    def status(self, state, position=None, total=None):
+        return SimpleNamespace(device_state=state, position=position, total_time=total)
+
+    async def test_minutes_are_clamped_and_cancel_clears(self):
+        out = await self.timer.set("timer", "9999")
+        self.assertAlmostEqual(out["sleep"]["at"] - time.time(), 600 * 60, delta=5)
+        await self.timer.set("cancel")
+        self.assertIsNone(self.timer.state)
+        self.assertIsNone(self.timer._task)
+
+    async def test_end_of_show_turns_off_when_playback_stops(self):
+        await self.timer.set("end")
+        self.timer.on_playstatus(self.status(self.DeviceState.Playing, 10, 100))
+        self.assertEqual(self.turned_off, [])
+        self.timer.on_playstatus(self.status(self.DeviceState.Idle))
+        await asyncio.sleep(0.01)
+        self.assertEqual(self.turned_off, [True])
+        self.assertIsNone(self.timer.state)
+
+    async def test_end_of_show_ignores_playback_when_off(self):
+        self.timer.on_playstatus(self.status(self.DeviceState.Playing, 99, 100))
+        await asyncio.sleep(0.01)
+        self.assertEqual(self.turned_off, [])
+
+
+class SceneRunTests(unittest.TestCase):
+    def test_unknown_scene_index(self):
+        from scenes import Scenes
+
+        remote = SimpleNamespace(settings=SimpleNamespace(get=lambda k, d=None: [{"name": "a", "steps": []}]))
+        for bad in (None, "x", 5, -2):
+            with self.assertRaises(ValueError):
+                Scenes(remote).run(bad)
+
+
+class AuthTests(unittest.IsolatedAsyncioTestCase):
+    """REMOTE_TOKEN set: everything but the public files needs the token or the cookie it sets."""
+
+    async def asyncSetUp(self):
+        import routes
+        from server import build_app
+
+        self.patch = mock.patch.multiple(routes, TOKEN="secret", SESSION="session-value")
+        self.patch.start()
+        self.client = TestClient(TestServer(build_app()))
+        await self.client.start_server()
+
+    async def asyncTearDown(self):
+        await self.client.close()
+        self.patch.stop()
+
+    async def test_needs_token(self):
+        self.assertEqual((await self.client.get("/")).status, 401)
+        self.assertEqual((await self.client.post("/api/setup/scan", json={})).status, 401)
+        self.assertEqual((await self.client.get("/healthz")).status, 200)   # public
+
+    async def test_wrong_token_refused(self):
+        resp = await self.client.get("/?token=nope", allow_redirects=False)
+        self.assertEqual(resp.status, 401)
+        self.assertIn("did not match", await resp.text())
+
+    async def test_sign_in_link_sets_cookie(self):
+        resp = await self.client.get("/?token=secret", allow_redirects=False)
+        self.assertEqual(resp.status, 302)
+        self.assertEqual(resp.cookies["couchwand_session"].value, "session-value")
+        self.assertEqual((await self.client.get("/")).status, 200)          # cookie now sent
+
+    async def test_bearer_token(self):
+        ok = await self.client.get("/", headers={"Authorization": "Bearer secret"})
+        self.assertEqual(ok.status, 200)
+        bad = await self.client.get("/", headers={"Authorization": "Bearer secreT"})
+        self.assertEqual(bad.status, 401)
 
 
 class AppTests(unittest.IsolatedAsyncioTestCase):
@@ -157,6 +252,28 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             await ws.close()
             bad = await client.post("/api/setup/scan", data="x", headers={"Content-Type": "text/plain"})
             self.assertEqual(bad.status, 415)
+
+    async def test_requests_without_a_tv(self):
+        from server import build_app
+        async with TestClient(TestServer(build_app())) as client:
+            # Cross-site writes are refused even without a token.
+            evil = await client.post("/api/setup/scan", json={}, headers={"Origin": "http://evil.example"})
+            self.assertEqual(evil.status, 403)
+            self.assertEqual((await client.post("/api/setup/nope", json={})).status, 404)
+            pair = await client.post("/api/setup/pair", json={"id": "x", "protocol": "telnet"})
+            self.assertEqual(pair.status, 400)
+            self.assertIn("protocol", (await pair.json())["error"])
+            # A shared link opens the Cast sheet.
+            share = await client.get("/share?text=watch%20https://a.example/v.mp4%20now", allow_redirects=False)
+            self.assertEqual(share.headers["Location"], "/?cast=https://a.example/v.mp4")
+            self.assertEqual((await client.get("/api/icon/com.x.y")).status, 404)    # APP_ICONS=off
+            ws = await client.ws_connect("/ws")
+            await ws.receive_json(timeout=5)
+            await ws.send_json({"cmd": "play_pause", "rid": 2})
+            while (reply := await ws.receive_json(timeout=5))["type"] != "result":
+                pass
+            self.assertEqual(reply["error"], "Not connected to the Apple TV")
+            await ws.close()
 
 
 if __name__ == "__main__":
