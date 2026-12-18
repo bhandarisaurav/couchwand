@@ -1,32 +1,17 @@
 # Couchwand
 
-[![CI](https://github.com/bhandarisaurav/couchwand/actions/workflows/ci.yml/badge.svg)](https://github.com/bhandarisaurav/couchwand/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/bhandarisaurav/couchwand)](https://github.com/bhandarisaurav/couchwand/releases)
-[![License: MIT](https://img.shields.io/github/license/bhandarisaurav/couchwand)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/bhandarisaurav/couchwand)](https://github.com/bhandarisaurav/couchwand/stargazers)
-[![Docker pulls](https://img.shields.io/docker/pulls/sauravbhandari/couchwand)](https://hub.docker.com/r/sauravbhandari/couchwand)
-![Visitors](https://visitor-badge.laobi.icu/badge?page_id=bhandarisaurav.couchwand)
+[![CI](https://github.com/bhandarisaurav/couchwand/actions/workflows/ci.yml/badge.svg)](https://github.com/bhandarisaurav/couchwand/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/bhandarisaurav/couchwand)](https://github.com/bhandarisaurav/couchwand/releases) [![License: MIT](https://img.shields.io/github/license/bhandarisaurav/couchwand)](LICENSE) [![Stars](https://img.shields.io/github/stars/bhandarisaurav/couchwand)](https://github.com/bhandarisaurav/couchwand/stargazers) [![Docker pulls](https://img.shields.io/docker/pulls/sauravbhandari/couchwand)](https://hub.docker.com/r/sauravbhandari/couchwand) ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=bhandarisaurav.couchwand)
 
 A self-hosted web remote for Apple TV. Open it on your phone, add it to your home screen, and
 it works like an app. It runs in Docker and uses [pyatv](https://pyatv.dev) and
 [aiohttp](https://docs.aiohttp.org).
 
-On iPhone and iPad, Apple's own remote in Control Center is the better choice. Couchwand is for
-everything else: Android phones, desktops, tablets and guests' phones, with nothing to install
-and pairing done in the browser.
+It works on any phone, tablet or computer with a browser: Android, desktops, guests' phones, and
+iPhone and iPad too, where it puts more in one screen than Apple's Control Center remote (apps,
+now playing, sleep timer, audio output, scenes) and opens fast once added to the home screen.
+Nothing to install, and pairing is done in the browser.
 
-<p>
-  <img src="docs/screenshots/remote-light.jpg" width="24%" alt="Remote, light theme">
-  <img src="docs/screenshots/apps-light.jpg" width="24%" alt="App launcher, light theme">
-  <img src="docs/screenshots/more-light.jpg" width="24%" alt="Sleep timer, audio output, profiles and casting, light theme">
-  <img src="docs/screenshots/setup-light.jpg" width="24%" alt="Pairing in the browser, light theme">
-</p>
-<p>
-  <img src="docs/screenshots/remote-dark.jpg" width="24%" alt="Remote, dark theme">
-  <img src="docs/screenshots/apps-dark.jpg" width="24%" alt="App launcher, dark theme">
-  <img src="docs/screenshots/more-dark.jpg" width="24%" alt="Sleep timer, audio output, profiles and casting, dark theme">
-  <img src="docs/screenshots/setup-dark.jpg" width="24%" alt="Pairing in the browser, dark theme">
-</p>
+![Couchwand in light and dark themes: remote, apps, more and setup](https://raw.githubusercontent.com/bhandarisaurav/couchwand/main/docs/screenshots/screenshots.jpg)
 
 - **Touchpad**: swipe to move (long swipes move several steps), tap to select, hold for the
   context menu
