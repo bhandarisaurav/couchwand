@@ -1,5 +1,12 @@
 # Couchwand
 
+[![CI](https://github.com/bhandarisaurav/couchwand/actions/workflows/ci.yml/badge.svg)](https://github.com/bhandarisaurav/couchwand/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bhandarisaurav/couchwand)](https://github.com/bhandarisaurav/couchwand/releases)
+[![License: MIT](https://img.shields.io/github/license/bhandarisaurav/couchwand)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/bhandarisaurav/couchwand)](https://github.com/bhandarisaurav/couchwand/stargazers)
+[![Docker pulls](https://img.shields.io/docker/pulls/sauravbhandari/couchwand)](https://hub.docker.com/r/sauravbhandari/couchwand)
+![Visitors](https://visitor-badge.laobi.icu/badge?page_id=bhandarisaurav.couchwand)
+
 A self-hosted web remote for Apple TV. Open it on your phone, add it to your home screen, and
 it works like an app. It runs in Docker and uses [pyatv](https://pyatv.dev) and
 [aiohttp](https://docs.aiohttp.org).
@@ -70,8 +77,8 @@ HDMI-CEC volume, and so on) are hidden rather than shown as broken buttons.
 
 ## Quick start
 
-No clone needed: the image is on GHCR (`ghcr.io/bhandarisaurav/couchwand`) and Docker Hub,
-for amd64 and arm64.
+No clone needed: the image is on GHCR (`ghcr.io/bhandarisaurav/couchwand`) and Docker Hub
+(`sauravbhandari/couchwand`), for amd64 and arm64.
 
 ```sh
 mkdir couchwand && cd couchwand
@@ -81,8 +88,24 @@ curl -fsSL https://raw.githubusercontent.com/bhandarisaurav/couchwand/main/.env.
 docker compose up -d
 ```
 
-To build from source instead: clone the repo and run
-`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build`.
+Without Compose, the same with plain `docker run` (add `-e REMOTE_TOKEN=...` and the other
+settings from [Configuration](#configuration) as needed):
+
+```sh
+docker run -d --name couchwand --network host --restart unless-stopped \
+  -e HOME=/data -v "$PWD/data:/data" \
+  ghcr.io/bhandarisaurav/couchwand:latest
+```
+
+To build the image yourself, Docker can build straight from the repo without a clone:
+
+```sh
+docker build -t couchwand https://github.com/bhandarisaurav/couchwand.git
+```
+
+then use `couchwand` in place of `ghcr.io/bhandarisaurav/couchwand:latest` above. With a clone,
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` builds and starts
+it in one step.
 
 Open **`http://couchwand.local:8095`** on your phone or computer. The server announces that name
 on your network (mDNS), so you don't need its IP. If the name doesn't open (some older Android
