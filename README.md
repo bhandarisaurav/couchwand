@@ -8,6 +8,19 @@ On iPhone and iPad, Apple's own remote in Control Center is the better choice. C
 everything else: Android phones, desktops, tablets and guests' phones, with nothing to install
 and pairing done in the browser.
 
+<p>
+  <img src="docs/screenshots/remote-light.jpg" width="24%" alt="Remote, light theme">
+  <img src="docs/screenshots/apps-light.jpg" width="24%" alt="App launcher, light theme">
+  <img src="docs/screenshots/more-light.jpg" width="24%" alt="Sleep timer, audio output, profiles and casting, light theme">
+  <img src="docs/screenshots/setup-light.jpg" width="24%" alt="Pairing in the browser, light theme">
+</p>
+<p>
+  <img src="docs/screenshots/remote-dark.jpg" width="24%" alt="Remote, dark theme">
+  <img src="docs/screenshots/apps-dark.jpg" width="24%" alt="App launcher, dark theme">
+  <img src="docs/screenshots/more-dark.jpg" width="24%" alt="Sleep timer, audio output, profiles and casting, dark theme">
+  <img src="docs/screenshots/setup-dark.jpg" width="24%" alt="Pairing in the browser, dark theme">
+</p>
+
 - **Touchpad**: swipe to move (long swipes move several steps), tap to select, hold for the
   context menu
 - **Buttons**: Back (hold for the top menu), Home (hold for Control Center), Play/Pause,
@@ -331,6 +344,11 @@ Pairings in `./data` are kept. To stay on one version, replace `latest` in
   tvOS update can break a feature until pyatv catches up; casting a link is already refused by
   recent tvOS versions.
 - With HDMI-CEC volume, tvOS reports no volume level, so only the + and − buttons show.
+
+## How this was built
+
+I designed Couchwand and wrote most of its code with Claude Code. The test suite runs in CI, and I
+maintain it and answer issues myself.
 
 ## Credits
 
