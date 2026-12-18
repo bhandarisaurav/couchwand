@@ -45,9 +45,14 @@ def main():
     logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
     app = build_app()
-    log.info("Data in %s; listening on %s:%s (token %s, app icons %s)", DATA, BIND, PORT,
-             "required" if TOKEN else "off",
-             f"on, store {'/'.join(ICON_COUNTRIES)}" if APP_ICONS else "off")
+    log.info(
+        "Data in %s; listening on %s:%s (token %s, app icons %s)",
+        DATA,
+        BIND,
+        PORT,
+        "required" if TOKEN else "off",
+        f"on, store {'/'.join(ICON_COUNTRIES)}" if APP_ICONS else "off",
+    )
     ip = lan_ip(BIND)
 
     async def start_announce(app):

@@ -56,6 +56,8 @@ initMore();
 subscribe(renderHeader);
 openSharedLink();
 if ("serviceWorker" in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register("/sw.js").catch(() => { /* optional */ });
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    /* optional */
+  });
 }
 connect();

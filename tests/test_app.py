@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 HOME = tempfile.mkdtemp()
-os.environ["HOME"] = HOME              # config.DATA is $HOME; keep tests out of the real one
+os.environ["HOME"] = HOME  # config.DATA is $HOME; keep tests out of the real one
 os.environ["APP_ICONS"] = "off"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
@@ -25,28 +25,46 @@ from settings import Settings  # noqa: E402
 
 class SceneTests(unittest.TestCase):
     def test_cleans_and_clamps_steps(self):
-        out = clean_scenes([{"name": " Movie ", "steps": [
-            {"type": "power_on", "junk": 1},
-            {"type": "wait", "seconds": 999},
-            {"type": "volume", "level": "-5"},
-            {"type": "key", "key": "select"},
-            {"type": "launch", "id": "com.netflix.Netflix", "name": "Netflix"},
-        ]}])
-        self.assertEqual(out, [{"name": "Movie", "steps": [
-            {"type": "power_on"},
-            {"type": "wait", "seconds": 60.0},
-            {"type": "volume", "level": 0},
-            {"type": "key", "key": "select"},
-            {"type": "launch", "id": "com.netflix.Netflix", "name": "Netflix"},
-        ]}])
+        out = clean_scenes(
+            [
+                {
+                    "name": " Movie ",
+                    "steps": [
+                        {"type": "power_on", "junk": 1},
+                        {"type": "wait", "seconds": 999},
+                        {"type": "volume", "level": "-5"},
+                        {"type": "key", "key": "select"},
+                        {"type": "launch", "id": "com.netflix.Netflix", "name": "Netflix"},
+                    ],
+                }
+            ]
+        )
+        self.assertEqual(
+            out,
+            [
+                {
+                    "name": "Movie",
+                    "steps": [
+                        {"type": "power_on"},
+                        {"type": "wait", "seconds": 60.0},
+                        {"type": "volume", "level": 0},
+                        {"type": "key", "key": "select"},
+                        {"type": "launch", "id": "com.netflix.Netflix", "name": "Netflix"},
+                    ],
+                }
+            ],
+        )
 
     def test_drops_scenes_without_name_or_steps(self):
         self.assertEqual(clean_scenes([{"name": "", "steps": [{"type": "power_on"}]}, {"name": "x"}]), [])
 
     def test_rejects_bad_input(self):
-        for bad in ("nope", [{"name": "a", "steps": [{"type": "rm -rf"}]}],
-                    [{"name": "a", "steps": [{"type": "key", "key": "power"}]}],
-                    [{"name": "a", "steps": [{"type": "launch", "id": "../etc"}]}]):
+        for bad in (
+            "nope",
+            [{"name": "a", "steps": [{"type": "rm -rf"}]}],
+            [{"name": "a", "steps": [{"type": "key", "key": "power"}]}],
+            [{"name": "a", "steps": [{"type": "launch", "id": "../etc"}]}],
+        ):
             with self.assertRaises(ValueError):
                 clean_scenes(bad)
 
@@ -80,11 +98,46 @@ class AnnounceTests(unittest.TestCase):
 class CommandTests(unittest.IsolatedAsyncioTestCase):
     # Every command the browser sends (static/js) must have a handler.
     UI_COMMANDS = {
-        "up", "down", "left", "right", "select", "menu", "home", "top_menu", "play_pause", "next",
-        "previous", "skip_forward", "skip_backward", "stop", "seek", "shuffle", "repeat", "volume_up",
-        "volume_down", "set_volume", "mute", "power", "wake", "screensaver", "control_center",
-        "app_switcher", "text_set", "text_clear", "text_get", "apps", "launch", "favorite", "outputs",
-        "outputs_set", "accounts", "account_switch", "sleep", "cast", "cast_stop", "scenes_save",
+        "up",
+        "down",
+        "left",
+        "right",
+        "select",
+        "menu",
+        "home",
+        "top_menu",
+        "play_pause",
+        "next",
+        "previous",
+        "skip_forward",
+        "skip_backward",
+        "stop",
+        "seek",
+        "shuffle",
+        "repeat",
+        "volume_up",
+        "volume_down",
+        "set_volume",
+        "mute",
+        "power",
+        "wake",
+        "screensaver",
+        "control_center",
+        "app_switcher",
+        "text_set",
+        "text_clear",
+        "text_get",
+        "apps",
+        "launch",
+        "favorite",
+        "outputs",
+        "outputs_set",
+        "accounts",
+        "account_switch",
+        "sleep",
+        "cast",
+        "cast_stop",
+        "scenes_save",
         "scene_run",
     }
 
@@ -116,13 +169,12 @@ class CastTests(unittest.IsolatedAsyncioTestCase):
             pass
 
         tv = SimpleNamespace(stream=SimpleNamespace(play_url=play_url))
-        remote = SimpleNamespace(require=lambda: tv, broadcast=noop,
-                                 spawn=lambda coro: asyncio.ensure_future(coro))
+        remote = SimpleNamespace(require=lambda: tv, broadcast=noop, spawn=lambda coro: asyncio.ensure_future(coro))
         caster = Caster(remote)
         caster.start("http://a/1.mp4")
         await asyncio.sleep(0)
         caster.start("http://a/2.mp4")
-        await asyncio.sleep(0.01)   # let the first cast's cancellation finish
+        await asyncio.sleep(0.01)  # let the first cast's cancellation finish
         self.assertEqual(caster.current, {"url": "http://a/2.mp4"})
         self.assertIsNotNone(caster._task)
         caster.cancel()
@@ -145,8 +197,9 @@ class SleepTimerTests(unittest.IsolatedAsyncioTestCase):
             pass
 
         tv = SimpleNamespace(power=SimpleNamespace(turn_off=turn_off))
-        self.remote = SimpleNamespace(require=lambda: tv, broadcast=noop,
-                                      spawn=lambda coro: asyncio.ensure_future(coro))
+        self.remote = SimpleNamespace(
+            require=lambda: tv, broadcast=noop, spawn=lambda coro: asyncio.ensure_future(coro)
+        )
         self.timer = SleepTimer(self.remote)
 
     def status(self, state, position=None, total=None):
@@ -203,7 +256,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
     async def test_needs_token(self):
         self.assertEqual((await self.client.get("/")).status, 401)
         self.assertEqual((await self.client.post("/api/setup/scan", json={})).status, 401)
-        self.assertEqual((await self.client.get("/healthz")).status, 200)   # public
+        self.assertEqual((await self.client.get("/healthz")).status, 200)  # public
 
     async def test_wrong_token_refused(self):
         resp = await self.client.get("/?token=nope", allow_redirects=False)
@@ -214,7 +267,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         resp = await self.client.get("/?token=secret", allow_redirects=False)
         self.assertEqual(resp.status, 302)
         self.assertEqual(resp.cookies["couchwand_session"].value, "session-value")
-        self.assertEqual((await self.client.get("/")).status, 200)          # cookie now sent
+        self.assertEqual((await self.client.get("/")).status, 200)  # cookie now sent
 
     async def test_bearer_token(self):
         ok = await self.client.get("/", headers={"Authorization": "Bearer secret"})
@@ -226,6 +279,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 class AppTests(unittest.IsolatedAsyncioTestCase):
     async def test_health_page_and_websocket(self):
         from server import build_app
+
         async with TestClient(TestServer(build_app())) as client:
             health = await (await client.get("/healthz")).json()
             self.assertIn("version", health)
@@ -233,7 +287,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Couchwand", await page.text())
             # Everything the service worker precaches (all the JS modules) must exist.
             sw = await (await client.get("/sw.js")).text()
-            shell = re.findall(r'"(/[^"]*)"', sw[sw.index("SHELL"):sw.index("];")])
+            shell = re.findall(r'"(/[^"]*)"', sw[sw.index("SHELL") : sw.index("];")])
             self.assertIn("/static/js/main.js", shell)
             modules = {p.name for p in (Path(__file__).resolve().parent.parent / "app/static/js").glob("*.js")}
             self.assertEqual({p.rsplit("/", 1)[1] for p in shell if p.startswith("/static/js/")}, modules)
@@ -255,6 +309,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_requests_without_a_tv(self):
         from server import build_app
+
         async with TestClient(TestServer(build_app())) as client:
             # Cross-site writes are refused even without a token.
             evil = await client.post("/api/setup/scan", json={}, headers={"Origin": "http://evil.example"})
@@ -266,7 +321,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             # A shared link opens the Cast sheet.
             share = await client.get("/share?text=watch%20https://a.example/v.mp4%20now", allow_redirects=False)
             self.assertEqual(share.headers["Location"], "/?cast=https://a.example/v.mp4")
-            self.assertEqual((await client.get("/api/icon/com.x.y")).status, 404)    # APP_ICONS=off
+            self.assertEqual((await client.get("/api/icon/com.x.y")).status, 404)  # APP_ICONS=off
             ws = await client.ws_connect("/ws")
             await ws.receive_json(timeout=5)
             await ws.send_json({"cmd": "play_pause", "rid": 2})

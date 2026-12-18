@@ -55,16 +55,16 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
         self.conf = None
         self.storage = None
         self.settings = Settings(SETTINGS_FILE)
-        self.clients = set()       # open WebSockets
+        self.clients = set()  # open WebSockets
         self.status = "starting"
         self.error = None
         self.name = None
         self.power = None
         self.keyboard = False
         self.playing = None
-        self.apps = None           # cached app list
-        self.artwork = None        # (artwork_id, bytes, mimetype)
-        self.volume = None         # 0-100 when the TV reports it (AirPlay speakers), else None
+        self.apps = None  # cached app list
+        self.artwork = None  # (artwork_id, bytes, mimetype)
+        self.volume = None  # 0-100 when the TV reports it (AirPlay speakers), else None
         self.features = {}
         self.sleep_timer = SleepTimer(self)
         self.caster = Caster(self)
@@ -179,8 +179,7 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
         await self.reload_storage()
 
         target = self.target
-        confs = await self.scan(ENV_TV_HOST or self.settings.get("host"),
-                                **({"identifier": target} if target else {}))
+        confs = await self.scan(ENV_TV_HOST or self.settings.get("host"), **({"identifier": target} if target else {}))
         paired = [c for c in confs if has_creds(c, Protocol.Companion)]
         paired.sort(key=lambda c: (not is_tvos(c), not has_creds(c, Protocol.AirPlay)))
         if not paired:
@@ -252,8 +251,11 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
 
     def volume_update(self, old_level, new_level):
         self.volume = round(new_level)
-        log.info("Volume reported: %s%% (level %s)", self.volume,
-                 "available" if self.features.get("volume") else "not available")
+        log.info(
+            "Volume reported: %s%% (level %s)",
+            self.volume,
+            "available" if self.features.get("volume") else "not available",
+        )
         self.spawn(self.broadcast())
 
     def volume_device_update(self, output_device, old_level, new_level):
@@ -275,8 +277,10 @@ class Remote(DeviceListener, PushListener, PowerListener, KeyboardListener, Audi
         self.volume = _safe(lambda: round(self.tv.audio.volume)) if available else None
 
     def _refresh_features(self):
-        self.features = {key: _safe(lambda n=name: self.tv.features.in_state(FeatureState.Available, n), False)
-                         for key, name in FEATURES.items()}
+        self.features = {
+            key: _safe(lambda n=name: self.tv.features.in_state(FeatureState.Available, n), False)
+            for key, name in FEATURES.items()
+        }
         if not self.features["volume"]:
             self.volume = None
         elif self.volume is None:

@@ -9,8 +9,18 @@ import re
 from aiohttp import WSMsgType, web
 
 from commands import dispatch
-from config import (APP_ICONS, BUNDLE_RE, COMMAND_TIMEOUT, COOKIE, PUBLIC_PATHS, SESSION, SETUP_TIMEOUT,
-                    STATIC, TOKEN, VERSION)
+from config import (
+    APP_ICONS,
+    BUNDLE_RE,
+    COMMAND_TIMEOUT,
+    COOKIE,
+    PUBLIC_PATHS,
+    SESSION,
+    SETUP_TIMEOUT,
+    STATIC,
+    TOKEN,
+    VERSION,
+)
 
 log = logging.getLogger("couchwand")
 
@@ -25,11 +35,14 @@ def _error(exc):
 
 # ---- auth ----------------------------------------------------------------
 
+
 def _authed(request):
     cookie = request.cookies.get(COOKIE, "")
     bearer = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-    return bool((cookie and hmac.compare_digest(cookie, SESSION)) or (
-        bearer and hmac.compare_digest(bearer.encode(), TOKEN.encode())))
+    return bool(
+        (cookie and hmac.compare_digest(cookie, SESSION))
+        or (bearer and hmac.compare_digest(bearer.encode(), TOKEN.encode()))
+    )
 
 
 def _same_origin(request):
@@ -53,7 +66,7 @@ async def auth_middleware(request, handler):
         return await handler(request)
 
     given = request.query.get("token")
-    if given is not None:   # sign-in link: /?token=...
+    if given is not None:  # sign-in link: /?token=...
         if not hmac.compare_digest(given.encode(), TOKEN.encode()):
             return _login(bad=True)
         resp = web.Response(status=302, headers={"Location": "/"})
@@ -75,9 +88,11 @@ async def revalidate_static(request, response):
 
 # ---- pages ---------------------------------------------------------------
 
+
 def _file(name, **headers):
     async def handler(request):
         return web.FileResponse(STATIC / name, headers=headers)
+
     return handler
 
 
@@ -119,6 +134,7 @@ async def app_icon(request):
 
 # ---- setup API: POST /api/setup/<name> with a JSON body ---------------------
 
+
 def _host(body):
     return str(body.get("host") or "").strip() or None
 
@@ -156,6 +172,7 @@ async def setup_api(request):
 
 # ---- WebSocket: commands in, state and toasts out ---------------------------
 
+
 async def websocket(request):
     remote = request.app[REMOTE]
     ws = web.WebSocketResponse(heartbeat=25)
@@ -191,9 +208,14 @@ def add_routes(app):
     app.router.add_post("/api/setup/{action}", setup_api)
     app.router.add_get("/healthz", healthz)
     app.router.add_get("/share", share)
-    app.router.add_get("/sw.js", _file("sw.js", **{
-        "Content-Type": "text/javascript", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}))
-    app.router.add_get("/manifest.webmanifest", _file("manifest.webmanifest", **{
-        "Content-Type": "application/manifest+json"}))
+    app.router.add_get(
+        "/sw.js",
+        _file(
+            "sw.js", **{"Content-Type": "text/javascript", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}
+        ),
+    )
+    app.router.add_get(
+        "/manifest.webmanifest", _file("manifest.webmanifest", **{"Content-Type": "application/manifest+json"})
+    )
     app.router.add_static("/static/", STATIC)
     app.on_response_prepare.append(revalidate_static)

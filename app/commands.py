@@ -13,12 +13,24 @@ ACTIONS = {"tap": InputAction.SingleTap, "double": InputAction.DoubleTap, "hold"
 # remote_control methods that take an InputAction
 NAV = {"up", "down", "left", "right", "select", "menu", "home"}
 # remote_control methods with no arguments
-SIMPLE = {"play_pause", "next", "previous", "skip_forward", "skip_backward", "top_menu", "stop",
-          "screensaver", "control_center", "guide", "channel_up", "channel_down"}
+SIMPLE = {
+    "play_pause",
+    "next",
+    "previous",
+    "skip_forward",
+    "skip_backward",
+    "top_menu",
+    "stop",
+    "screensaver",
+    "control_center",
+    "guide",
+    "channel_up",
+    "channel_down",
+}
 MAX_TEXT = 500
 DEFAULT_UNMUTE = 25
 
-COMMANDS = {}   # name -> (handler, needs_tv)
+COMMANDS = {}  # name -> (handler, needs_tv)
 
 
 def command(*names, needs_tv=True):
@@ -26,6 +38,7 @@ def command(*names, needs_tv=True):
         for name in names:
             COMMANDS[name] = (fn, needs_tv)
         return fn
+
     return register
 
 
@@ -38,6 +51,7 @@ async def dispatch(remote, msg):
 
 
 # ---- navigation and playback ------------------------------------------------
+
 
 @command(*NAV)
 async def navigate(remote, tv, msg):
@@ -84,6 +98,7 @@ async def wake(remote, tv, msg):
 
 # ---- volume and audio output -----------------------------------------------
 
+
 @command("volume_up", "volume_down")
 async def volume_step(remote, tv, msg):
     await getattr(tv.audio, msg["cmd"])()
@@ -119,6 +134,7 @@ async def outputs_set(remote, tv, msg):
 
 # ---- profiles ----------------------------------------------------------------
 
+
 @command("accounts")
 async def accounts(remote, tv, msg):
     found = await tv.user_accounts.account_list()
@@ -131,6 +147,7 @@ async def account_switch(remote, tv, msg):
 
 
 # ---- text --------------------------------------------------------------------
+
 
 @command("text_set")
 async def text_set(remote, tv, msg):
@@ -149,12 +166,14 @@ async def text_get(remote, tv, msg):
 
 # ---- apps --------------------------------------------------------------------
 
+
 @command("apps")
 async def apps(remote, tv, msg):
     if remote.apps is None or msg.get("refresh"):
         found = await tv.apps.app_list()
-        remote.apps = sorted(({"name": a.name, "id": a.identifier} for a in found),
-                             key=lambda a: (a["name"] or "").casefold())
+        remote.apps = sorted(
+            ({"name": a.name, "id": a.identifier} for a in found), key=lambda a: (a["name"] or "").casefold()
+        )
     return {"apps": remote.apps, "icons": APP_ICONS}
 
 
@@ -171,6 +190,7 @@ async def favorite(remote, tv, msg):
 
 
 # ---- features: sleep timer, cast, scenes ---------------------------------------
+
 
 @command("sleep", needs_tv=False)
 async def sleep(remote, tv, msg):

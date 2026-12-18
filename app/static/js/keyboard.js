@@ -7,12 +7,16 @@ import { closeSheet, showSheet } from "./sheets.js";
 
 const RECENT_KEY = "recentText";
 const MAX_RECENT = 8;
-const TYPE_DELAY = 220;   // ms after the last keystroke before sending
+const TYPE_DELAY = 220; // ms after the last keystroke before sending
 const MAX_TEXT = 500;
 let typeTimer;
 
 function recentTexts() {
-  try { return JSON.parse(local.get(RECENT_KEY)) || []; } catch { return []; }
+  try {
+    return JSON.parse(local.get(RECENT_KEY)) || [];
+  } catch {
+    return [];
+  }
 }
 
 function rememberText(t) {
@@ -26,8 +30,21 @@ function setText(text) {
 }
 
 function drawRecent() {
-  $("kbdrecent").replaceChildren(...recentTexts().map((t) =>
-    h("button", { class: "chip btn", onclick: () => { setText(t); $("kbdinput").focus(); } }, t)));
+  $("kbdrecent").replaceChildren(
+    ...recentTexts().map((t) =>
+      h(
+        "button",
+        {
+          class: "chip btn",
+          onclick: () => {
+            setText(t);
+            $("kbdinput").focus();
+          },
+        },
+        t,
+      ),
+    ),
+  );
 }
 
 async function submit() {
@@ -38,7 +55,9 @@ async function submit() {
     await send("text_set", { text: input.value });
     closeSheet();
     fire("select");
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 function render(s) {
@@ -55,7 +74,11 @@ export function initKeyboard() {
     input.value = "";
     input.focus();
     if (state.keyboard) {
-      try { input.value = (await send("text_get")).text || ""; } catch { /* not focused */ }
+      try {
+        input.value = (await send("text_get")).text || "";
+      } catch {
+        /* not focused */
+      }
     }
   });
   input.addEventListener("input", () => {
@@ -79,7 +102,9 @@ export function initKeyboard() {
       try {
         const t = await navigator.clipboard.readText();
         if (t) setText(t.slice(0, MAX_TEXT));
-      } catch { toast("Clipboard not available"); }
+      } catch {
+        toast("Clipboard not available");
+      }
     });
   }
   subscribe(render);

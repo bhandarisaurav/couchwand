@@ -21,7 +21,8 @@ function render(s) {
   }
   const f = s.features || {};
   $("npbarwrap").classList.toggle("seek", !!(f.seek && p && p.total));
-  const shuf = $("shufbtn"), rep = $("repbtn");
+  const shuf = $("shufbtn"),
+    rep = $("repbtn");
   shuf.hidden = !(f.shuffle && p && p.shuffle != null);
   rep.hidden = !(f.repeat && p && p.repeat != null);
   if (p) {
@@ -88,7 +89,9 @@ function initSeek() {
     Object.assign(state.playing, { position: pos, at: Date.now() / 1000 });
     fire("seek", { position: Math.round(pos) });
   });
-  bar.addEventListener("pointercancel", () => { dragging = false; });
+  bar.addEventListener("pointercancel", () => {
+    dragging = false;
+  });
 }
 
 export function initNowPlaying() {

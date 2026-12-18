@@ -1,14 +1,68 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#16130f"><title>Couchwand: offline</title>
-<style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#16130f;color:#f4ebdf;font:15px system-ui,sans-serif;text-align:center}
-div{width:min(340px,88vw);display:flex;flex-direction:column;gap:12px}
-h1{font-size:20px;margin:0}p{margin:0;color:#a59584}
-button{height:50px;border-radius:14px;border:0;background:#ff6b3d;color:#1b0d06;font-weight:650;font-size:16px}
-@media (prefers-color-scheme: light){body{background:#f5efe6;color:#2a211a}p{color:#7a6858}button{background:#ef5f30}}
-</style></head>
-<body><div><h1>Can't reach the remote</h1>
-<p>Your phone can't reach the Couchwand server. Check that you're on the home network (or VPN) and that the server is running.</p>
-<button onclick="location.reload()">Try again</button></div></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#16130f" />
+    <title>Couchwand: offline</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #16130f;
+        color: #f4ebdf;
+        font:
+          15px system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      div {
+        width: min(340px, 88vw);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        color: #a59584;
+      }
+      button {
+        height: 50px;
+        border-radius: 14px;
+        border: 0;
+        background: #ff6b3d;
+        color: #1b0d06;
+        font-weight: 650;
+        font-size: 16px;
+      }
+      @media (prefers-color-scheme: light) {
+        body {
+          background: #f5efe6;
+          color: #2a211a;
+        }
+        p {
+          color: #7a6858;
+        }
+        button {
+          background: #ef5f30;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <h1>Can't reach the remote</h1>
+      <p>
+        Your phone can't reach the Couchwand server. Check that you're on the home network (or VPN) and that the server
+        is running.
+      </p>
+      <button onclick="location.reload()">Try again</button>
+    </div>
+  </body>
+</html>

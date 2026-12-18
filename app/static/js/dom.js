@@ -44,16 +44,27 @@ export function toast(text) {
 export function fmtTime(s) {
   if (s == null || !isFinite(s)) return "";
   s = Math.max(0, Math.round(s));
-  const hrs = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
+  const hrs = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60),
+    sec = String(s % 60).padStart(2, "0");
   return hrs ? `${hrs}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
 // localStorage that tolerates private mode.
 export const local = {
   get(key, fallback = null) {
-    try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; }
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? fallback : v;
+    } catch {
+      return fallback;
+    }
   },
   set(key, value) {
-    try { localStorage.setItem(key, value); } catch { /* private mode */ }
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* private mode */
+    }
   },
 };

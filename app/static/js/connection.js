@@ -5,7 +5,7 @@ import { setState, state } from "./store.js";
 
 let ws = null;
 let nextId = 1;
-const pending = new Map();   // rid -> { resolve, reject }
+const pending = new Map(); // rid -> { resolve, reject }
 const handlers = { toast: (msg) => toast(msg.text), state: (msg) => setState(msg) };
 
 export function connect() {
@@ -56,7 +56,11 @@ export async function api(path, body = {}) {
     body: JSON.stringify(body),
   });
   let data = {};
-  try { data = await r.json(); } catch { /* empty body */ }
+  try {
+    data = await r.json();
+  } catch {
+    /* empty body */
+  }
   if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
   return data;
 }

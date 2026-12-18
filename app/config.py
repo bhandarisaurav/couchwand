@@ -26,14 +26,14 @@ ENV_TV_ID = _env("TV_ID") or None
 ENV_TV_HOST = _env("TV_HOST") or None
 
 DATA = Path.home()
-PYATV_CONF = DATA / ".pyatv.conf"             # pyatv FileStorage: pairing credentials
+PYATV_CONF = DATA / ".pyatv.conf"  # pyatv FileStorage: pairing credentials
 SETTINGS_FILE = DATA / "couchwand.json"
 
 # App icons: Apple TV does not expose them, so look them up on the App Store by bundle ID.
 APP_ICONS = _env("APP_ICONS", "on").lower() not in ("off", "0", "false", "no")
 ICON_COUNTRIES = list(dict.fromkeys(c for c in (_env("APP_ICONS_COUNTRY", "us").lower(), "us") if c))
 ICON_DIR = DATA / "icons"
-ICON_MISS_TTL = 7 * 86400          # retry apps without an icon after a week
+ICON_MISS_TTL = 7 * 86400  # retry apps without an icon after a week
 
 BUNDLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
 
@@ -44,6 +44,6 @@ PUBLIC_PATHS = {"/healthz", "/manifest.webmanifest", "/static/icon.svg", "/sw.js
 
 MAX_RECENTS = 8
 MAX_FAVORITES = 24
-PAIRING_TTL = 300                  # seconds before an abandoned pairing is cancelled
+PAIRING_TTL = 300  # seconds before an abandoned pairing is cancelled
 COMMAND_TIMEOUT = 15
 SETUP_TIMEOUT = 60

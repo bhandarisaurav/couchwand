@@ -3,7 +3,7 @@
 import { $ } from "./dom.js";
 
 let openSheet = null;
-const onClose = {};   // sheet id -> callback
+const onClose = {}; // sheet id -> callback
 
 export function showSheet(el) {
   openSheet = el;

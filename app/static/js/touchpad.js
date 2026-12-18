@@ -3,23 +3,24 @@
 import { $, buzz, local } from "./dom.js";
 import { fire } from "./connection.js";
 
-const TAP_SLOP = 10;      // px of movement still counted as a tap
+const TAP_SLOP = 10; // px of movement still counted as a tap
 const HOLD_MS = 550;
-const FLICK_MIN = 18;     // px for a short flick that never reached a full step
+const FLICK_MIN = 18; // px for a short flick that never reached a full step
 const TICK = { up: "t", down: "b", left: "l", right: "r" };
 
-let step = Number(local.get("padstep")) || 46;   // px of travel per navigation step
+let step = Number(local.get("padstep")) || 46; // px of travel per navigation step
 export const getStep = () => step;
 export function setStep(px) {
   step = px;
   local.set("padstep", String(px));
 }
 
-const direction = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+const direction = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
 
 // Light up the edge of the pad in the direction moved.
 export function flash(dir) {
-  const pad = $("pad"), glow = $("glow");
+  const pad = $("pad"),
+    glow = $("glow");
   glow.className = "glow " + dir;
   requestAnimationFrame(() => requestAnimationFrame(() => (glow.className = "glow")));
   const tick = pad.querySelector(".tick." + TICK[dir]);
@@ -47,7 +48,7 @@ function nav(dir, x, y) {
 
 export function initTouchpad() {
   const pad = $("pad");
-  let g = null;   // the gesture in progress
+  let g = null; // the gesture in progress
 
   pad.addEventListener("pointerdown", (e) => {
     pad.setPointerCapture(e.pointerId);
@@ -68,7 +69,8 @@ export function initTouchpad() {
       clearTimeout(g.timer);
     }
     if (!g.moved) return;
-    const dx = e.clientX - g.ax, dy = e.clientY - g.ay;
+    const dx = e.clientX - g.ax,
+      dy = e.clientY - g.ay;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < step) return;
     g.ax = e.clientX;
     g.ay = e.clientY;
@@ -87,7 +89,8 @@ export function initTouchpad() {
       mark("ripple", e.clientX, e.clientY);
       return fire("select");
     }
-    const dx = e.clientX - done.x0, dy = e.clientY - done.y0;
+    const dx = e.clientX - done.x0,
+      dy = e.clientY - done.y0;
     if (done.steps === 0 && Math.hypot(dx, dy) >= FLICK_MIN) nav(direction(dx, dy), e.clientX, e.clientY);
   };
   pad.addEventListener("pointerup", (e) => end(e, false));

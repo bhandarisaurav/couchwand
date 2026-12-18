@@ -12,14 +12,14 @@ from config import ENV_TV_ID, PAIRING_TTL
 from devices import PAIRABLE, describe, has_creds, matches
 
 log = logging.getLogger("couchwand")
-PAIRING_NAME = "Couchwand"         # what tvOS lists under Remotes and Devices
+PAIRING_NAME = "Couchwand"  # what tvOS lists under Remotes and Devices
 
 
 class Pairing:
     def __init__(self, remote):
         self.remote = remote
-        self.sessions = {}         # session id -> {"handler", "started", "conf", "protocol", "host", "pin"?}
-        self.scanned = {}          # identifier -> config from the last scan
+        self.sessions = {}  # session id -> {"handler", "started", "conf", "protocol", "host", "pin"?}
+        self.scanned = {}  # identifier -> config from the last scan
 
     @property
     def active(self):
@@ -52,7 +52,7 @@ class Pairing:
         protocol = PAIRABLE.get(protocol_key)
         if not protocol:
             raise ValueError("protocol must be 'companion' or 'airplay'")
-        await self.cancel_all()    # one pairing at a time
+        await self.cancel_all()  # one pairing at a time
 
         await self.remote.reload_storage()
         conf = await self._conf_for(identifier, host)
@@ -68,12 +68,17 @@ class Pairing:
             return {"session": None, "mode": "not_needed"}
 
         sid = secrets.token_urlsafe(12)
-        handler = await pyatv.pair(conf, protocol, asyncio.get_running_loop(),
-                                   storage=self.remote.storage, name=PAIRING_NAME)
+        handler = await pyatv.pair(
+            conf, protocol, asyncio.get_running_loop(), storage=self.remote.storage, name=PAIRING_NAME
+        )
         # Register before begin() so a storage reload cannot happen mid-pairing.
-        self.sessions[sid] = {"handler": handler, "started": time.monotonic(),
-                              "conf": conf, "protocol": protocol_key,
-                              "host": host}  # typed under "Not listed?": mDNS may never find this TV
+        self.sessions[sid] = {
+            "handler": handler,
+            "started": time.monotonic(),
+            "conf": conf,
+            "protocol": protocol_key,
+            "host": host,  # typed under "Not listed?": mDNS may never find this TV
+        }
         try:
             await handler.begin()
         except Exception:

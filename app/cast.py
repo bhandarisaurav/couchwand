@@ -9,14 +9,14 @@ from pyatv import exceptions
 
 log = logging.getLogger("couchwand")
 
-CAST_START_TIMEOUT = 20            # seconds for playback to show up before giving up
+CAST_START_TIMEOUT = 20  # seconds for playback to show up before giving up
 ACTIVE_STATES = ("Playing", "Paused", "Loading", "Seeking")
 
 
 class Caster:
     def __init__(self, remote):
         self.remote = remote
-        self.current = None        # {"url": ...} while a cast is playing
+        self.current = None  # {"url": ...} while a cast is playing
         self._task = None
 
     def cancel(self):
@@ -107,7 +107,8 @@ def patch_airplay_player(wait_cast_end):
         if not await wait_cast_end():
             raise exceptions.PlaybackError(
                 "the Apple TV accepted the link but did not play it. Recent tvOS versions "
-                "can refuse AirPlay video from pyatv; use Screen Mirroring from an iPhone instead")
+                "can refuse AirPlay video from pyatv; use Screen Mirroring from an iPhone instead"
+            )
 
     wait_for_media_to_end._couchwand_patched = True
     AirPlayPlayer._wait_for_media_to_end = wait_for_media_to_end

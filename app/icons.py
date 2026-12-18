@@ -64,8 +64,9 @@ class Icons:
     async def _fetch(self, bundle):
         """Icon bytes, b"" when no store has one, None on network trouble (don't cache)."""
         if self._http is None:
-            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10),
-                                               headers={"User-Agent": "couchwand"})
+            self._http = aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=10), headers={"User-Agent": "couchwand"}
+            )
         for country in ICON_COUNTRIES:
             try:
                 async with self._http.get(LOOKUP_URL, params={"bundleId": bundle, "country": country}) as resp:
@@ -75,8 +76,14 @@ class Icons:
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
                 log.debug("Icon lookup for %s failed: %s", bundle, exc)
                 return None
-            url = next((r.get("artworkUrl512") or r.get("artworkUrl100")
-                        for r in found if r.get("artworkUrl512") or r.get("artworkUrl100")), None)
+            url = next(
+                (
+                    r.get("artworkUrl512") or r.get("artworkUrl100")
+                    for r in found
+                    if r.get("artworkUrl512") or r.get("artworkUrl100")
+                ),
+                None,
+            )
             if not url:
                 continue
             try:

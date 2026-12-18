@@ -8,7 +8,7 @@ from pyatv.const import DeviceState
 
 log = logging.getLogger("couchwand")
 
-END_OF_SHOW_LIMIT = 6 * 3600       # give up waiting for the show to end after 6 hours
+END_OF_SHOW_LIMIT = 6 * 3600  # give up waiting for the show to end after 6 hours
 WAS_PLAYING = (DeviceState.Playing, DeviceState.Paused, DeviceState.Seeking)
 STOPPED = (DeviceState.Idle, DeviceState.Stopped)
 
@@ -16,7 +16,7 @@ STOPPED = (DeviceState.Idle, DeviceState.Stopped)
 class SleepTimer:
     def __init__(self, remote):
         self.remote = remote
-        self.state = None          # {"mode": "timer"|"end", "at": epoch|None}
+        self.state = None  # {"mode": "timer"|"end", "at": epoch|None}
         self._task = None
         self._last_state = None
 

@@ -6,10 +6,17 @@ import { state } from "./store.js";
 import { flash } from "./touchpad.js";
 
 const HOLD_MS = 550;
-const REPEAT_DELAY = 400, REPEAT_EVERY = 140;
+const REPEAT_DELAY = 400,
+  REPEAT_EVERY = 140;
 const SHORTCUTS = {
-  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
-  Enter: "select", Escape: "menu", Backspace: "menu", " ": "play_pause",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "select",
+  Escape: "menu",
+  Backspace: "menu",
+  " ": "play_pause",
 };
 
 // "home:hold" -> ["home", { action: "hold" }]
@@ -38,7 +45,10 @@ function bindKey(btn) {
     buzz();
     if (repeats) {
       fire(btn.dataset.cmd);
-      holdTimer = setTimeout(() => (repeatTimer = setInterval(() => fire(btn.dataset.cmd), REPEAT_EVERY)), REPEAT_DELAY);
+      holdTimer = setTimeout(
+        () => (repeatTimer = setInterval(() => fire(btn.dataset.cmd), REPEAT_EVERY)),
+        REPEAT_DELAY,
+      );
     } else if (btn.dataset.hold) {
       holdTimer = setTimeout(() => {
         held = true;
@@ -51,7 +61,10 @@ function bindKey(btn) {
     release();
     if (!repeats && !held) fire(...parse(cmdFor(btn)));
   });
-  btn.addEventListener("pointercancel", () => { held = true; release(); });
+  btn.addEventListener("pointercancel", () => {
+    held = true;
+    release();
+  });
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
